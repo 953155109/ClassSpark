@@ -1,21 +1,24 @@
 import { CheckCircle2, Loader2 } from "lucide-react";
+import { useT } from "../i18n/useT";
 
 interface GeneratorSkeletonProps {
   currentStepIndex: number;
   currentStepLabel: string;
 }
 
-const PROGRESS_MILESTONES: readonly string[] = [
-  "Analyze grade & lesson text",
-  "Align CCSS / NGSS categories",
-  "Draft 16 clues, hints & Daily Doubles",
-  "Verify board with Zod schema",
-];
-
 export function GeneratorSkeleton({
   currentStepIndex,
   currentStepLabel,
 }: GeneratorSkeletonProps) {
+  const { t } = useT();
+
+  const milestones: readonly string[] = [
+    t("Analyze grade & lesson text", "分析年级与课文内容"),
+    t("Align CCSS / NGSS categories", "对齐 CCSS / NGSS 分类"),
+    t("Draft 16 clues, hints & Daily Doubles", "起草 16 道题、提示与 Daily Double"),
+    t("Verify board with Zod schema", "用 Zod Schema 校验棋盘"),
+  ];
+
   return (
     <div
       className="rounded-3xl border border-indigo-200 bg-white p-6 shadow-sm"
@@ -28,14 +31,14 @@ export function GeneratorSkeleton({
         </span>
         <div>
           <h3 className="text-base font-bold text-slate-900">
-            Building your live Battle Grid...
+            {t("Building your live Battle Grid...", "正在生成你的实时对战棋盘...")}
           </h3>
           <p className="text-sm text-indigo-700">{currentStepLabel}</p>
         </div>
       </div>
 
       <div className="mt-5 grid gap-2 sm:grid-cols-2">
-        {PROGRESS_MILESTONES.map((milestone, index) => {
+        {milestones.map((milestone, index) => {
           const isComplete = index < currentStepIndex;
           const isActive = index === currentStepIndex;
           return (
@@ -62,7 +65,6 @@ export function GeneratorSkeleton({
         })}
       </div>
 
-      {/* Shimmering 4x4 grid skeleton */}
       <div className="mt-6 grid grid-cols-4 gap-2.5">
         {Array.from({ length: 4 }).map((_, index) => (
           <div

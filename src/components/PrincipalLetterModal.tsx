@@ -1,6 +1,7 @@
 import { Check, Copy, FileText, Mail, Printer, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { useT } from "../i18n/useT";
 
 interface PrincipalLetterModalProps {
   isOpen: boolean;
@@ -39,6 +40,7 @@ const PLAN_DETAILS: Readonly<Record<QuotePlan, PlanMeta>> = {
 };
 
 export function PrincipalLetterModal({ isOpen, onClose }: PrincipalLetterModalProps) {
+  const { t } = useT();
   const [teacherName, setTeacherName] = useState("Jordan Taylor");
   const [schoolName, setSchoolName] = useState("Oakridge Middle School");
   const [gradeSubject, setGradeSubject] = useState("5th Grade Science & Math");
@@ -132,10 +134,10 @@ ${safeSchool}`;
             </span>
             <div>
               <h2 id="principal-letter-title" className="text-lg font-bold text-slate-900">
-                Principal Request Letter & Price Quote
+                {t("Principal Request Letter & Price Quote", "校长申请信与报价单")}
               </h2>
               <p className="text-xs text-slate-500">
-                Customize in 10 seconds and copy or print for your school administrator.
+                {t("Customize in 10 seconds and copy or print for your school administrator.", "10 秒定制，复制或打印后发给学校管理员（信件与报价单内容为英文）。")}
               </p>
             </div>
           </div>
@@ -153,7 +155,7 @@ ${safeSchool}`;
           <div className="no-print space-y-4 md:col-span-4">
             <div>
               <label htmlFor="teacher-name" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Your Name
+                {t("Your Name", "你的姓名")}
               </label>
               <input
                 id="teacher-name"
@@ -167,7 +169,7 @@ ${safeSchool}`;
 
             <div>
               <label htmlFor="school-name" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                School Name
+                {t("School Name", "学校名称")}
               </label>
               <input
                 id="school-name"
@@ -181,7 +183,7 @@ ${safeSchool}`;
 
             <div>
               <label htmlFor="grade-subject" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Grade / Subject
+                {t("Grade / Subject", "年级 / 学科")}
               </label>
               <input
                 id="grade-subject"
@@ -195,7 +197,7 @@ ${safeSchool}`;
 
             <div>
               <label htmlFor="quote-plan" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Requested Plan
+                {t("Requested Plan", "申请的套餐")}
               </label>
               <select
                 id="quote-plan"
@@ -216,9 +218,9 @@ ${safeSchool}`;
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
               <div className="mb-1 flex items-center gap-1.5 font-semibold">
                 <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                Easy School IT Approval
+                {t("Easy School IT Approval", "便于学校 IT 审批")}
               </div>
-              Includes Zero-Student-PII architecture statement so most schools approve without lengthy data-privacy delays.
+              {t("Includes Zero-Student-PII architecture statement so most schools approve without lengthy data-privacy delays.", "内含零学生个人信息架构声明，让多数学校无需漫长的数据隐私审查即可批准。")}
             </div>
           </div>
 
@@ -238,7 +240,7 @@ ${safeSchool}`;
                   }`}
                 >
                   <Mail className="h-3.5 w-3.5" />
-                  Email Draft
+                  {t("Email Draft", "邮件草稿")}
                 </button>
                 <button
                   type="button"
@@ -253,7 +255,7 @@ ${safeSchool}`;
                   }`}
                 >
                   <FileText className="h-3.5 w-3.5" />
-                  Price Quote Preview
+                  {t("Price Quote Preview", "报价单预览")}
                 </button>
               </div>
 
@@ -265,7 +267,7 @@ ${safeSchool}`;
                     className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500"
                   >
                     {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copied ? "Copied Email!" : "Copy Email"}
+                    {copied ? t("Copied Email!", "已复制！") : t("Copy Email", "复制邮件")}
                   </button>
                 ) : null}
                 <button
@@ -274,7 +276,7 @@ ${safeSchool}`;
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                 >
                   <Printer className="h-3.5 w-3.5" />
-                  Print Quote / PDF
+                  {t("Print Quote / PDF", "打印报价单 / 存为 PDF")}
                 </button>
               </div>
             </div>

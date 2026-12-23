@@ -4,57 +4,50 @@ import {
   History,
   KeyRound,
   LayoutGrid,
+  Lightbulb,
   Play,
+  Plus,
   RefreshCw,
   RotateCcw,
+  Search,
   ShieldCheck,
   Sparkles,
-  Trash2,
   Wand2,
+  X,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { z } from "zod";
 import { ByokSettingsModal } from "../components/ByokSettingsModal";
+import { DeckCoverCard } from "../components/DeckCoverCard";
 import { DeckEditor } from "../components/DeckEditor";
 import { GeneratorSkeleton } from "../components/GeneratorSkeleton";
 import { Navbar } from "../components/Navbar";
-import { createFreshDemoDecks } from "../data/demoDecks";
+import {
+  TEMPLATE_SUBJECTS,
+  getAll93Templates,
+} from "../data/templateCatalog93";
+import { useT } from "../i18n/useT";
 import { GeneratorModeSchema } from "../schemas/appSchema";
 import {
+  ENGINE_TYPES,
+  EngineTypeSchema,
   GRADE_LEVELS,
   GradeLevelSchema,
+  ROUTINE_TAGS,
+  RoutineTagSchema,
+  getEngineLabel,
+  getRoutineTagLabel,
+  type EngineType,
   type GradeLevel,
+  type InteractiveDeck,
+  type RoutineTag,
 } from "../schemas/deckSchema";
 import { useClassSparkStore } from "../store/useClassSparkStore";
 import { generateByokDeck, generateDemoDeck } from "../utils/aiGenerator";
 
-interface SamplePrompt {
-  label: string;
-  grade: GradeLevel;
-  standard: string;
-  text: string;
-}
-
-const SAMPLE_PROMPTS: readonly SamplePrompt[] = [
-  {
-    label: "5th Science: Ecosystems",
-    grade: "Grade 5",
-    standard: "NGSS 5-LS2-1",
-    text: "Ecosystems, food webs, producers, consumers, decomposers, and how energy flows from the Sun through a forest habitat.",
-  },
-  {
-    label: "6th Math: Ratios",
-    grade: "Grade 6",
-    standard: "CCSS 6.RP.A.1",
-    text: "Ratios, equivalent ratios, unit rates, better buys, and real-world map scaling problems for 6th grade math review.",
-  },
-  {
-    label: "7th History: Revolution",
-    grade: "Grade 7",
-    standard: "C3 D2.His.1.6-8",
-    text: "The American Revolution: Stamp Act, Boston Tea Party, George Washington, Battle of Saratoga, Yorktown, and Declaration of Independence.",
-  },
-];
+const StudioTabSchema = z.enum(["library", "templates"]);
+type StudioTab = z.infer<typeof StudioTabSchema>;
 
 interface GenerationError {
   message: string;
@@ -62,6 +55,8 @@ interface GenerationError {
 }
 
 export function StudioPage() {
+  const { t, lang } = useT();
+
   const decks = useClassSparkStore((state) => state.decks);
   const byokConfig = useClassSparkStore((state) => state.byokConfig);
   const activeSession = useClassSparkStore((state) => state.activeSession);
@@ -77,27 +72,68 @@ export function StudioPage() {
   const dismissRecoveryBanner = useClassSparkStore((state) => state.dismissRecoveryBanner);
   const dismissCorruptNotice = useClassSparkStore((state) => state.dismissCorruptNotice);
 
+  const allTemplates = useMemo(() => getAll93Templates(), []);
+
+  const [activeTab, setActiveTab] = useState<StudioTab>("templates");
+  const [generatorOpen, setGeneratorOpen] = useState(false);
+  const [editingDeckId, setEditingDeckId] = useState<string | null>(null);
+  const [byokModalOpen, setByokModalOpen] = useState(false);
+
+  // Template Gallery filters
+  const [subjectFilter, setSubjectFilter] = useState<string>("all");
+  const [engineFilter, setEngineFilter] = useState<"all" | EngineType>("all");
+  const [routineFilter, setRoutineFilter] = useState<"all" | RoutineTag>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Generator form
+  const [engineType, setEngineType] = useState<EngineType>("jeopardy_battle");
   const [gradeLevel, setGradeLevel] = useState<GradeLevel>("Grade 5");
   const [topicOrPassage, setTopicOrPassage] = useState("");
   const [standardCode, setStandardCode] = useState("");
-  const [selectedDeckId, setSelectedDeckId] = useState<string | null>(
-    decks[0]?.id ?? null,
-  );
-  const [byokModalOpen, setByokModalOpen] = useState(false);
 
+  // Async states
   const [isGenerating, setIsGenerating] = useState(false);
   const [genStepIndex, setGenStepIndex] = useState(0);
   const [genStepLabel, setGenStepLabel] = useState("");
   const [genError, setGenError] = useState<GenerationError | null>(null);
-  const [lastMatchedBanner, setLastMatchedBanner] = useState<string | null>(null);
+  const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
-  const activeDeck =
-    decks.find((deck) => deck.id === selectedDeckId) ?? decks[0] ?? null;
+  const editingDeck =
+    editingDeckId !== null ? decks.find((d) => d.id === editingDeckId) ?? null : null;
 
   const recoverableDeck =
     activeSession !== null
       ? decks.find((deck) => deck.id === activeSession.deckId) ?? null
       : null;
+
+  const subjectCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const tpl of allTemplates) {
+      const key = tpl.subject ?? "General";
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }, [allTemplates]);
+
+  const activeSubjectMeta = TEMPLATE_SUBJECTS.find((s) => s.key === subjectFilter) ?? null;
+
+  const filteredTemplates = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allTemplates.filter((deck) => {
+      const matchesSubject =
+        subjectFilter === "all" || (deck.subject ?? "General") === subjectFilter;
+      const matchesEngine = engineFilter === "all" || deck.engineType === engineFilter;
+      const matchesRoutine = routineFilter === "all" || deck.routineTag === routineFilter;
+      const matchesQuery =
+        q.length === 0 ||
+        deck.title.toLowerCase().includes(q) ||
+        deck.gradeLevel.toLowerCase().includes(q) ||
+        (deck.standardCode ?? "").toLowerCase().includes(q) ||
+        (deck.subject ?? "").toLowerCase().includes(q) ||
+        (deck.routineTag ?? "").toLowerCase().includes(q);
+      return matchesSubject && matchesEngine && matchesRoutine && matchesQuery;
+    });
+  }, [allTemplates, subjectFilter, engineFilter, routineFilter, searchQuery]);
 
   const handleGenerate = async (overrideMode?: "demo" | "byok") => {
     const modeToUse = overrideMode ?? byokConfig.mode;
@@ -106,26 +142,28 @@ export function StudioPage() {
     }
 
     setGenError(null);
-    setLastMatchedBanner(null);
+    setStatusBanner(null);
     setIsGenerating(true);
     setGenStepIndex(0);
-    setGenStepLabel("Initializing ClassSpark generator...");
-
-    const input = {
-      gradeLevel,
-      topicOrPassage,
-      standardCode,
-    };
-
-    const onProgress = (stepIdx: number, label: string) => {
-      setGenStepIndex(stepIdx);
-      setGenStepLabel(label);
-    };
+    setGenStepLabel(t("Initializing ClassSpark generator...", "正在初始化 ClassSpark 生成器..."));
 
     const result =
       modeToUse === "byok"
-        ? await generateByokDeck(input, byokConfig, onProgress)
-        : await generateDemoDeck(input, onProgress);
+        ? await generateByokDeck(
+            { engineType, gradeLevel, topicOrPassage, standardCode },
+            byokConfig,
+            (i, label) => {
+              setGenStepIndex(i);
+              setGenStepLabel(label);
+            },
+          )
+        : await generateDemoDeck(
+            { engineType, gradeLevel, topicOrPassage, standardCode },
+            (i, label) => {
+              setGenStepIndex(i);
+              setGenStepLabel(label);
+            },
+          );
 
     setIsGenerating(false);
 
@@ -135,459 +173,703 @@ export function StudioPage() {
     }
 
     addDeck(result.deck);
-    setSelectedDeckId(result.deck.id);
-    setLastMatchedBanner(
-      modeToUse === "byok"
-        ? `Live AI game validated with Zod (${result.deck.categories.length}×4 board ready).`
-        : `Demo Mode ready! Built "${result.deck.title}" (${result.matchedSubject}) — click any tile to edit or launch.`,
+    setActiveTab("library");
+    setEditingDeckId(result.deck.id);
+    setGeneratorOpen(false);
+    setStatusBanner(
+      t(
+        `Created "${result.deck.title}" (${getEngineLabel(result.deck.engineType, lang)}) — ready to edit or present!`,
+        `已生成《${result.deck.title}》（${getEngineLabel(result.deck.engineType, lang)}）——可编辑或直接放映！`,
+      ),
     );
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    void handleGenerate();
+  const handleRemixTemplate = (template: InteractiveDeck) => {
+    const remixed: InteractiveDeck = {
+      ...JSON.parse(JSON.stringify(template)),
+      id: `remix-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: new Date().toISOString(),
+    };
+    addDeck(remixed);
+    setActiveTab("library");
+    setEditingDeckId(remixed.id);
+    setStatusBanner(
+      t(
+        `Added "${remixed.title}" to My Decks!`,
+        `已将《${remixed.title}》复制到“我的课件”！`,
+      ),
+    );
   };
 
-  const starterTemplates = createFreshDemoDecks();
+  const openGeneratorWith = (nextEngine: EngineType) => {
+    setEngineType(nextEngine);
+    setGeneratorOpen(true);
+    setGenError(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-[#f5f5f3] text-slate-900">
       <Navbar variant="light" />
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
         {/* Recovery Banner */}
         {recoveredFromStorage && recoverableDeck !== null ? (
-          <div className="mb-6 flex flex-col items-start justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-5 py-3.5 text-sm text-indigo-950 sm:flex-row sm:items-center">
+          <div className="mb-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-sm text-indigo-950 sm:flex-row sm:items-center">
             <div className="flex items-center gap-2.5">
               <History className="h-5 w-5 shrink-0 text-indigo-600" />
               <span>
-                <strong>Recovered your live match:</strong> &ldquo;{recoverableDeck.title}&rdquo; is saved locally with your board progress and team scores intact.
+                <strong>{t("Recovered session:", "已恢复对局：")}</strong>{" "}
+                &ldquo;{recoverableDeck.title}&rdquo;
               </span>
             </div>
             <div className="flex items-center gap-2">
               <Link
                 to={`/play/${recoverableDeck.id}`}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-500"
+                className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-500"
               >
-                <Play className="h-3.5 w-3.5 fill-white" />
-                Resume Game
+                <Play className="h-3 w-3 fill-white" />
+                {t("Resume", "继续")}
               </Link>
               <button
                 type="button"
                 onClick={dismissRecoveryBanner}
-                className="rounded-xl px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                className="rounded-full px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
               >
-                Dismiss
+                {t("Dismiss", "忽略")}
               </button>
             </div>
           </div>
         ) : null}
 
-        {/* Corrupt Storage Safe Reset Banner */}
         {storageCorruptNotice ? (
-          <div className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 shrink-0 text-amber-600" />
-              <span>
-                Saved browser data failed Zod safety validation, so ClassSpark safely restored fresh starter decks.
-              </span>
-            </div>
+          <div className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900">
+            <span className="inline-flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+              {t(
+                "Saved browser data failed Zod checks — starter decks were safely restored.",
+                "本地缓存未通过 Zod 校验，已安全恢复内置模板。",
+              )}
+            </span>
             <button
               type="button"
               onClick={dismissCorruptNotice}
-              className="rounded-lg px-3 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100"
+              className="text-xs font-bold underline"
             >
-              Got it
+              {t("Got it", "知道了")}
             </button>
           </div>
         ) : null}
 
-        {/* Studio Header & Dual Mode Switch */}
-        <div className="mb-7 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        {/* Header */}
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-              AI Game Studio
+              {t("Interactive Courseware", "互动课件")}
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Generate a 4×4 Jeopardy Battle board, fine-tune clues, and project fullscreen in seconds.
+            <p className="mt-1 text-sm text-slate-500">
+              {t(
+                "93 ready-to-play Grade 3–8 templates across 6 whiteboard engines — drag, flip, unlock, debate & teach step by step.",
+                "93 套拿来就能用的互动课件模板，覆盖 6 大通用引擎——能拖、能点、能闯关、能辩论、能分步讲解。",
+              )}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
-              <button
-                type="button"
-                onClick={() => {
-                  const parsed = GeneratorModeSchema.safeParse("demo");
-                  if (parsed.success) setByokConfig({ mode: parsed.data });
-                }}
-                className={`rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-                  byokConfig.mode === "demo"
-                    ? "bg-indigo-600 text-white shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Demo Mode (No API Key)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const parsed = GeneratorModeSchema.safeParse("byok");
-                  if (parsed.success) setByokConfig({ mode: parsed.data });
-                }}
-                className={`rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-                  byokConfig.mode === "byok"
-                    ? "bg-slate-900 text-white shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                BYOK API Mode
-              </button>
-            </div>
-
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setByokModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition hover:border-indigo-400 hover:text-indigo-700"
+              className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:border-indigo-300"
             >
-              <KeyRound className="h-4 w-4 text-indigo-600" />
-              API Key Settings
+              <KeyRound className="h-3.5 w-3.5 text-indigo-600" />
+              {t("API Key", "API 设置")}
               {byokConfig.apiKey.trim().length > 0 ? (
-                <span className="ml-0.5 h-2 w-2 rounded-full bg-emerald-500" title="API Key configured" />
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
               ) : null}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openGeneratorWith(engineType)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-white px-4 py-2 text-xs font-bold text-indigo-700 shadow-sm transition hover:bg-indigo-50"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {t("AI Generate Deck", "AI 出一份课件")}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openGeneratorWith("jeopardy_battle")}
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-600"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {t("New Deck", "新建课件")}
             </button>
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left Column: Generator Form */}
-          <section className="lg:col-span-4">
-            <form
-              onSubmit={handleSubmit}
-              className="sticky top-24 space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
-            >
-              <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                  <Wand2 className="h-5 w-5 text-indigo-600" />
-                  Lesson Input
-                </h2>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                    byokConfig.mode === "byok"
-                      ? "bg-slate-900 text-amber-300"
-                      : "bg-emerald-50 text-emerald-700"
-                  }`}
-                >
-                  {byokConfig.mode === "byok" ? "Live BYOK" : "Instant Demo"}
+        {/* Collapsible AI Generator Panel */}
+        {generatorOpen ? (
+          <section className="mt-5 rounded-3xl border border-indigo-200 bg-white p-6 shadow-md">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                  <Wand2 className="h-5 w-5" />
                 </span>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="grade-select"
-                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-                >
-                  Grade Level
-                </label>
-                <select
-                  id="grade-select"
-                  value={gradeLevel}
-                  onChange={(e) => {
-                    const parsed = GradeLevelSchema.safeParse(e.target.value);
-                    if (parsed.success) {
-                      setGradeLevel(parsed.data);
-                    }
-                  }}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-500"
-                >
-                  {GRADE_LEVELS.map((grade) => (
-                    <option key={grade} value={grade}>
-                      {grade}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="topic-passage"
-                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-                >
-                  Topic or Pasted Lesson Passage
-                </label>
-                <textarea
-                  id="topic-passage"
-                  rows={5}
-                  value={topicOrPassage}
-                  onChange={(e) => setTopicOrPassage(e.target.value)}
-                  placeholder="Paste a paragraph from your lesson, vocabulary list, or unit topic (e.g., Ratios & unit rates, American Revolution, Ecosystems)..."
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 focus:border-indigo-500"
-                />
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {SAMPLE_PROMPTS.map((sample) => (
-                    <button
-                      key={sample.label}
-                      type="button"
-                      onClick={() => {
-                        setGradeLevel(sample.grade);
-                        setStandardCode(sample.standard);
-                        setTopicOrPassage(sample.text);
-                      }}
-                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
-                    >
-                      {sample.label}
-                    </button>
-                  ))}
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    {t("AI Courseware Generator (Structured JSON + Zod)", "AI 互动课件生成器（结构化 JSON + Zod）")}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {t("Pick any of the 6 engines and paste your lesson — zero raw HTML crashes.", "选择 6 大引擎之一并粘贴课文，严格校验绝不白屏。")}
+                  </p>
                 </div>
               </div>
 
-              <div>
-                <label
-                  htmlFor="standard-code"
-                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-                >
-                  State Standard (Optional)
-                </label>
-                <input
-                  id="standard-code"
-                  type="text"
-                  maxLength={40}
-                  value={standardCode}
-                  onChange={(e) => setStandardCode(e.target.value)}
-                  placeholder="e.g., NGSS 5-PS1-3 or CCSS 6.RP.A.1"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={isGenerating}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Sparkles className="h-4 w-4" />
-                {isGenerating ? "Generating Board..." : "Generate Jeopardy Battle"}
-              </button>
-
-              <p className="flex items-start gap-2 rounded-xl bg-emerald-50/70 p-3 text-[11px] leading-relaxed text-emerald-900">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                Only paste lesson content here — never student names, emails, or ID numbers.
-              </p>
-            </form>
-          </section>
-
-          {/* Right Column: Active Output, States & Library */}
-          <section className="space-y-6 lg:col-span-8">
-            {/* Explicit Loading State */}
-            {isGenerating ? (
-              <GeneratorSkeleton
-                currentStepIndex={genStepIndex}
-                currentStepLabel={genStepLabel}
-              />
-            ) : null}
-
-            {/* Explicit Error State */}
-            {!isGenerating && genError !== null ? (
-              <div
-                className="rounded-3xl border border-rose-200 bg-rose-50 p-6 text-rose-950"
-                role="alert"
-              >
-                <div className="flex items-start gap-3">
-                  <AlertCircle className="mt-0.5 h-6 w-6 shrink-0 text-rose-600" />
-                  <div className="flex-1">
-                    <h3 className="text-base font-bold">{genError.message}</h3>
-                    {genError.details ? (
-                      <p className="mt-1 text-sm text-rose-800">{genError.details}</p>
-                    ) : null}
-                    <div className="mt-4 flex flex-wrap gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => void handleGenerate()}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" />
-                        Retry Generation
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleGenerate("demo")}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100"
-                      >
-                        Switch to Demo Mode
-                      </button>
-                      {byokConfig.mode === "byok" ? (
-                        <button
-                          type="button"
-                          onClick={() => setByokModalOpen(true)}
-                          className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-rose-800 underline"
-                        >
-                          Edit API Settings
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            {/* Success Confirmation Toast */}
-            {!isGenerating && lastMatchedBanner !== null ? (
-              <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900">
-                <Sparkles className="h-4 w-4 shrink-0 text-emerald-600" />
-                <span>{lastMatchedBanner}</span>
-              </div>
-            ) : null}
-
-            {/* Explicit Empty State vs Active Deck Editor */}
-            {!isGenerating && activeDeck === null ? (
-              <div className="rounded-3xl border-2 border-dashed border-slate-300 bg-white p-8 text-center">
-                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-                  <BookOpen className="h-6 w-6" />
-                </span>
-                <h2 className="mt-4 text-xl font-bold text-slate-900">
-                  Your deck library is empty
-                </h2>
-                <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
-                  Generate a brand-new game on the left or restore our 3 ready-to-play Grade 5–7 curriculum templates below.
-                </p>
-
-                <div className="mt-6 grid gap-3 text-left sm:grid-cols-3">
-                  {starterTemplates.map((template) => (
-                    <div
-                      key={template.id}
-                      className="flex flex-col rounded-2xl border border-slate-200 bg-slate-50 p-4"
-                    >
-                      <span className="text-[11px] font-bold uppercase tracking-wide text-indigo-600">
-                        {template.gradeLevel} • {template.subject}
-                      </span>
-                      <p className="mt-1 text-sm font-bold text-slate-900">
-                        {template.title}
-                      </p>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        {template.standardCode}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          addDeck(template);
-                          setSelectedDeckId(template.id);
-                        }}
-                        className="mt-4 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 ring-1 ring-indigo-200 transition hover:bg-indigo-50"
-                      >
-                        Load Template
-                      </button>
-                    </div>
-                  ))}
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-full bg-stone-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const parsed = GeneratorModeSchema.safeParse("demo");
+                      if (parsed.success) setByokConfig({ mode: parsed.data });
+                    }}
+                    className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                      byokConfig.mode === "demo"
+                        ? "bg-indigo-600 text-white"
+                        : "text-slate-600"
+                    }`}
+                  >
+                    {t("Demo Mode", "Demo 免 Key")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const parsed = GeneratorModeSchema.safeParse("byok");
+                      if (parsed.success) setByokConfig({ mode: parsed.data });
+                    }}
+                    className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                      byokConfig.mode === "byok"
+                        ? "bg-slate-900 text-white"
+                        : "text-slate-600"
+                    }`}
+                  >
+                    {t("BYOK API", "自带 API")}
+                  </button>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    restoreDemoTemplates();
-                    setSelectedDeckId("demo-ecosystems");
-                  }}
-                  className="mt-6 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-500"
+                  onClick={() => setGeneratorOpen(false)}
+                  aria-label={t("Close generator", "收起生成器")}
+                  className="rounded-full p-1.5 text-slate-400 hover:bg-stone-100 hover:text-slate-900"
                 >
-                  <RotateCcw className="h-4 w-4" />
-                  Restore All 3 Starter Templates
+                  <X className="h-4 w-4" />
                 </button>
               </div>
-            ) : !isGenerating && activeDeck !== null ? (
-              <DeckEditor
-                deck={activeDeck}
-                onUpdateDeck={updateDeck}
-                onResetBoard={resetBoard}
-              />
-            ) : null}
+            </div>
 
-            {/* Deck Library List */}
-            {decks.length > 0 ? (
-              <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div className="mb-4 flex items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                    <LayoutGrid className="h-5 w-5 text-indigo-600" />
-                    Your Deck Library ({decks.length})
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={restoreDemoTemplates}
-                    className="text-xs font-semibold text-indigo-600 hover:underline"
-                  >
-                    Restore Missing Templates
-                  </button>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {decks.map((deck) => {
-                    const isSelected = activeDeck?.id === deck.id;
-                    const playedCount = deck.categories.reduce(
-                      (sum, cat) => sum + cat.tiles.filter((tile) => tile.answered).length,
-                      0,
-                    );
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleGenerate();
+              }}
+              className="mt-5 grid gap-5 lg:grid-cols-12"
+            >
+              <div className="space-y-3 lg:col-span-5">
+                <span className="block text-xs font-bold uppercase tracking-wide text-slate-500">
+                  {t("1. Pick an Interactive Engine", "1. 选择互动引擎")}
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {ENGINE_TYPES.map((type) => {
+                    const active = engineType === type;
                     return (
-                      <div
-                        key={deck.id}
-                        className={`flex flex-col rounded-2xl border p-4 transition ${
-                          isSelected
-                            ? "border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-500"
-                            : "border-slate-200 bg-slate-50 hover:border-slate-300"
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => setEngineType(type)}
+                        className={`rounded-xl border px-3 py-2 text-left text-xs font-bold transition ${
+                          active
+                            ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
+                            : "border-stone-200 bg-slate-50 text-slate-700 hover:border-indigo-300"
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-bold text-indigo-700 ring-1 ring-slate-200">
-                            {deck.gradeLevel}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label={`Delete ${deck.title}`}
-                            onClick={() => {
-                              deleteDeck(deck.id);
-                              if (selectedDeckId === deck.id) {
-                                setSelectedDeckId(null);
-                              }
-                            }}
-                            className="rounded-lg p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => setSelectedDeckId(deck.id)}
-                          className="mt-2.5 text-left"
-                        >
-                          <h3 className="line-clamp-1 text-sm font-bold text-slate-900">
-                            {deck.title}
-                          </h3>
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            {deck.standardCode ?? "General Review"} • {playedCount}/16 played
-                          </p>
-                        </button>
-
-                        <div className="mt-4 flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedDeckId(deck.id)}
-                            className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                          >
-                            Edit
-                          </button>
-                          <Link
-                            to={`/play/${deck.id}`}
-                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-indigo-600"
-                          >
-                            <Play className="h-3 w-3 fill-white" />
-                            Play
-                          </Link>
-                        </div>
-                      </div>
+                        {getEngineLabel(type, lang)}
+                      </button>
                     );
                   })}
                 </div>
+
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-500">
+                      {t("Grade", "年级")}
+                    </label>
+                    <select
+                      value={gradeLevel}
+                      onChange={(e) => {
+                        const parsed = GradeLevelSchema.safeParse(e.target.value);
+                        if (parsed.success) setGradeLevel(parsed.data);
+                      }}
+                      className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-semibold"
+                    >
+                      {GRADE_LEVELS.map((g) => (
+                        <option key={g} value={g}>
+                          {lang === "zh" ? g.replace("Grade ", "") + " 年级" : g}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-500">
+                      {t("Standard", "课标（选填）")}
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      value={standardCode}
+                      onChange={(e) => setStandardCode(e.target.value)}
+                      placeholder="NGSS 5-LS2-1"
+                      className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3 lg:col-span-7">
+                <label className="block text-xs font-bold uppercase tracking-wide text-slate-500">
+                  {t("2. Topic or Lesson Passage", "2. 输入主题或粘贴课文")}
+                </label>
+                <textarea
+                  rows={4}
+                  value={topicOrPassage}
+                  onChange={(e) => setTopicOrPassage(e.target.value)}
+                  placeholder={t(
+                    "Paste a topic, vocabulary list, or lesson paragraph...",
+                    "粘贴主题、词汇表或课文段落...",
+                  )}
+                  className="flex-1 rounded-2xl border border-stone-300 px-4 py-3 text-sm leading-relaxed focus:border-indigo-500"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-800">
+                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                    {t("Zero-PII: Never paste student names or emails.", "零隐私：请勿粘贴学生姓名或邮箱。")}
+                  </span>
+                  <button
+                    type="submit"
+                    disabled={isGenerating}
+                    className="inline-flex items-center gap-2 rounded-full bg-indigo-600 px-6 py-2.5 text-sm font-extrabold text-white shadow-md shadow-indigo-600/20 transition hover:bg-indigo-500 disabled:opacity-60"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    {isGenerating
+                      ? t("Generating...", "生成中...")
+                      : t("Generate Interactive Deck", "立即生成互动课件")}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </section>
+        ) : null}
+
+        {/* Loading / Error / Status */}
+        {isGenerating ? (
+          <div className="mt-5">
+            <GeneratorSkeleton
+              currentStepIndex={genStepIndex}
+              currentStepLabel={genStepLabel}
+            />
+          </div>
+        ) : null}
+
+        {!isGenerating && genError !== null ? (
+          <div
+            role="alert"
+            className="mt-5 rounded-3xl border border-rose-200 bg-rose-50 p-5 text-rose-950"
+          >
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+              <div>
+                <h3 className="text-sm font-bold">{genError.message}</h3>
+                {genError.details ? (
+                  <p className="mt-1 text-xs text-rose-800">{genError.details}</p>
+                ) : null}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleGenerate()}
+                    className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    {t("Retry", "重试")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleGenerate("demo")}
+                    className="rounded-full border border-rose-300 bg-white px-3.5 py-1.5 text-xs font-bold text-rose-800"
+                  >
+                    {t("Switch to Demo Mode", "切换 Demo 模式")}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {statusBanner !== null ? (
+          <div className="mt-5 flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900">
+            <span className="inline-flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-emerald-600" />
+              {statusBanner}
+            </span>
+            <button
+              type="button"
+              onClick={() => setStatusBanner(null)}
+              className="text-emerald-700 hover:underline"
+            >
+              {t("Dismiss", "关闭")}
+            </button>
+          </div>
+        ) : null}
+
+        {/* Segmented Tabs: My Decks N | Template Gallery 93 */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-1 rounded-full bg-white p-1 shadow-sm ring-1 ring-stone-200/80">
+            <button
+              type="button"
+              onClick={() => {
+                const parsed = StudioTabSchema.safeParse("library");
+                if (parsed.success) setActiveTab(parsed.data);
+              }}
+              className={`rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+                activeTab === "library"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {t(`My Decks ${decks.length}`, `我的课件 ${decks.length}`)}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const parsed = StudioTabSchema.safeParse("templates");
+                if (parsed.success) {
+                  setActiveTab(parsed.data);
+                  setEditingDeckId(null);
+                }
+              }}
+              className={`rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+                activeTab === "templates"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {t(`Template Gallery ${allTemplates.length}`, `模板馆 ${allTemplates.length}`)}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <span className="hidden items-center gap-1.5 rounded-full bg-white px-3 py-1.5 ring-1 ring-stone-200/80 sm:inline-flex">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              {t("6 Engines", "6 大引擎")}
+              <span className="text-stone-300">·</span>
+              <span className="h-2 w-2 rounded-full bg-indigo-500" />
+              {byokConfig.mode === "byok" ? t("BYOK Live", "BYOK 实时") : t("Demo Mode", "Demo 免 Key")}
+            </span>
+            <Link to="/guide" className="inline-flex items-center gap-1 font-bold text-indigo-600 hover:underline">
+              <BookOpen className="h-3.5 w-3.5" />
+              {t("Guide", "说明")}
+            </Link>
+          </div>
+        </div>
+
+        {/* Inline Editor */}
+        {editingDeck !== null ? (
+          <div className="mt-5">
+            <div className="mb-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setEditingDeckId(null)}
+                className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-white px-3 py-1 text-xs font-bold text-slate-600 hover:text-slate-900"
+              >
+                <X className="h-3.5 w-3.5" />
+                {t("Close Editor", "收起编辑")}
+              </button>
+            </div>
+            <DeckEditor
+              deck={editingDeck}
+              onUpdateDeck={updateDeck}
+              onResetBoard={resetBoard}
+            />
+          </div>
+        ) : null}
+
+        {/* TAB 1: My Decks */}
+        {activeTab === "library" ? (
+          decks.length === 0 ? (
+            <div className="mt-6 rounded-3xl border-2 border-dashed border-stone-300 bg-white p-10 text-center">
+              <LayoutGrid className="mx-auto h-10 w-10 text-indigo-500" />
+              <h2 className="mt-3 text-xl font-bold text-slate-900">
+                {t("Your courseware library is empty", "你的课件库是空的")}
+              </h2>
+              <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
+                {t(
+                  "Browse all 93 curriculum templates or generate a custom interactive deck with AI.",
+                  "浏览模板馆里的全部 93 套课件，或让 AI 为你生成新课件。",
+                )}
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => restoreDemoTemplates()}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  {t("Restore 5 Starter Decks", "恢复 5 套示例课件")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("templates")}
+                  className="rounded-full border border-stone-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-800"
+                >
+                  {t("Open Template Gallery 93", "打开模板馆 93")}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {decks.map((deck) => (
+                <DeckCoverCard
+                  key={deck.id}
+                  deck={deck}
+                  variant="library"
+                  isSelected={editingDeckId === deck.id}
+                  onEdit={() =>
+                    setEditingDeckId((prev) => (prev === deck.id ? null : deck.id))
+                  }
+                  onDelete={() => {
+                    deleteDeck(deck.id);
+                    if (editingDeckId === deck.id) {
+                      setEditingDeckId(null);
+                    }
+                  }}
+                />
+              ))}
+            </div>
+          )
+        ) : null}
+
+        {/* TAB 2: Template Gallery 93 (matching user screenshot!) */}
+        {activeTab === "templates" ? (
+          <div className="mt-5 space-y-4">
+            {/* AI Quick Banner */}
+            <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-indigo-200/70 bg-gradient-to-r from-indigo-50/90 via-white to-sky-50/80 px-5 py-3.5 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-600">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-sm font-extrabold text-slate-900">
+                    {t("Can't find the exact template? Let AI build it", "模板里没有想要的？让 AI 做")}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {t("Describe your topic or paste text — validated straight into any engine.", "说清楚想要什么主题，AI 直接生成结构化互动页或对战游戏。")}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => openGeneratorWith("jeopardy_battle")}
+                  className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm ring-1 ring-stone-200 hover:bg-indigo-50"
+                >
+                  {t("Battle Grid", "抢答棋盘")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openGeneratorWith("step_explorer")}
+                  className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm ring-1 ring-stone-200 hover:bg-emerald-50"
+                >
+                  {t("Step Explorer", "分步讲解")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openGeneratorWith("escape_lock")}
+                  className="rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-600"
+                >
+                  {t("Escape Lock", "密码箱闯关")}
+                </button>
+              </div>
+            </div>
+
+            {/* Colored-Dot Subject Pills with Counts (exact screenshot style!) */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSubjectFilter("all")}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  subjectFilter === "all"
+                    ? "bg-slate-900 text-white shadow-sm"
+                    : "bg-white text-slate-700 ring-1 ring-stone-200 hover:bg-stone-50"
+                }`}
+              >
+                {t("All", "全部")}
+                <span className={subjectFilter === "all" ? "text-slate-300" : "text-slate-400"}>
+                  {allTemplates.length}
+                </span>
+              </button>
+
+              {TEMPLATE_SUBJECTS.map((meta) => {
+                const count = subjectCounts.get(meta.key) ?? 0;
+                const active = subjectFilter === meta.key;
+                return (
+                  <button
+                    key={meta.key}
+                    type="button"
+                    onClick={() => setSubjectFilter(meta.key)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                      active
+                        ? "bg-slate-900 text-white shadow-sm"
+                        : "bg-white text-slate-700 ring-1 ring-stone-200 hover:bg-stone-50"
+                    }`}
+                  >
+                    <span className={`h-2 w-2 rounded-full ${meta.dot}`} />
+                    <span>{lang === "zh" ? meta.labelZh : meta.labelEn}</span>
+                    <span className={active ? "text-slate-300" : "text-slate-400"}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Subject Tip Strip */}
+            {activeSubjectMeta !== null ? (
+              <div className="flex items-center gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-4 py-2 text-xs font-semibold text-amber-900">
+                <Lightbulb className="h-4 w-4 shrink-0 text-amber-500" />
+                <span>
+                  <strong>{lang === "zh" ? activeSubjectMeta.labelZh : activeSubjectMeta.labelEn}:</strong>{" "}
+                  {lang === "zh" ? activeSubjectMeta.tipZh : activeSubjectMeta.tipEn}
+                </span>
               </div>
             ) : null}
-          </section>
-        </div>
+
+            {/* North American Classroom Routine Filter Row */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                {t("Routine:", "课堂环节：")}
+              </span>
+              <button
+                type="button"
+                onClick={() => setRoutineFilter("all")}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                  routineFilter === "all"
+                    ? "bg-amber-400 text-slate-950"
+                    : "bg-white text-slate-600 ring-1 ring-stone-200 hover:bg-amber-50"
+                }`}
+              >
+                {t("All Routines", "全部环节")}
+              </button>
+              {ROUTINE_TAGS.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => {
+                    const parsed = RoutineTagSchema.safeParse(tag);
+                    if (parsed.success) setRoutineFilter(parsed.data);
+                  }}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                    routineFilter === tag
+                      ? "bg-amber-400 text-slate-950"
+                      : "bg-white text-slate-600 ring-1 ring-stone-200 hover:bg-amber-50"
+                  }`}
+                >
+                  {getRoutineTagLabel(tag, lang)}
+                </button>
+              ))}
+            </div>
+
+            {/* Engine Filter Pills + Instant Search */}
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setEngineFilter("all")}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                    engineFilter === "all"
+                      ? "bg-indigo-600 text-white"
+                      : "bg-white text-slate-600 ring-1 ring-stone-200 hover:bg-stone-50"
+                  }`}
+                >
+                  {t("All Engines", "全部引擎")}
+                </button>
+                {ENGINE_TYPES.map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => {
+                      const parsed = EngineTypeSchema.safeParse(type);
+                      if (parsed.success) setEngineFilter(parsed.data);
+                    }}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                      engineFilter === type
+                        ? "bg-indigo-600 text-white"
+                        : "bg-white text-slate-600 ring-1 ring-stone-200 hover:bg-stone-50"
+                    }`}
+                  >
+                    {getEngineLabel(type, lang)}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative w-full sm:w-72">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t(
+                    "Search 93 templates by topic or standard...",
+                    "按主题、课标或年级搜索 93 套模板...",
+                  )}
+                  className="w-full rounded-full border border-stone-200 bg-white py-1.5 pl-9 pr-3 text-xs text-slate-800 shadow-sm focus:border-indigo-500"
+                />
+              </div>
+            </div>
+
+            {/* Template Grid */}
+            {filteredTemplates.length === 0 ? (
+              <div className="rounded-3xl border-2 border-dashed border-stone-300 bg-white p-10 text-center">
+                <p className="text-sm font-bold text-slate-700">
+                  {t("No templates matched your filters.", "没有匹配的模板，试试清除筛选条件。")}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSubjectFilter("all");
+                    setEngineFilter("all");
+                    setRoutineFilter("all");
+                    setSearchQuery("");
+                  }}
+                  className="mt-3 rounded-full bg-indigo-600 px-4 py-1.5 text-xs font-bold text-white"
+                >
+                  {t("Clear Filters", "清除筛选")}
+                </button>
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {filteredTemplates.map((template) => (
+                  <DeckCoverCard
+                    key={template.id}
+                    deck={template}
+                    variant="template"
+                    onRemix={() => handleRemixTemplate(template)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        ) : null}
       </main>
 
       <ByokSettingsModal

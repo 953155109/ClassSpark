@@ -1,6 +1,10 @@
-import { JeopardyEngineSchema, type JeopardyEngineDeck } from "../schemas/deckSchema";
+import {
+  InteractiveDeckSchema,
+  type InteractiveDeck,
+  type JeopardyEngineDeck,
+} from "../schemas/deckSchema";
 
-const RAW_DEMO_DECKS: readonly JeopardyEngineDeck[] = [
+const RAW_JEOPARDY_DECKS: readonly JeopardyEngineDeck[] = [
   {
     id: "demo-ecosystems",
     engineType: "jeopardy_battle",
@@ -8,6 +12,12 @@ const RAW_DEMO_DECKS: readonly JeopardyEngineDeck[] = [
     gradeLevel: "Grade 5",
     standardCode: "NGSS 5-LS2-1",
     subject: "Science",
+    routineTag: "Test Prep",
+    objectives: [
+      "Trace energy flow from the Sun to consumers",
+      "Explain how decomposers recycle matter",
+      "Predict ripple effects in a habitat",
+    ],
     createdAt: "2026-01-15T12:00:00.000Z",
     categories: [
       {
@@ -187,6 +197,12 @@ const RAW_DEMO_DECKS: readonly JeopardyEngineDeck[] = [
     gradeLevel: "Grade 6",
     standardCode: "CCSS 6.RP.A.1",
     subject: "Math",
+    routineTag: "Test Prep",
+    objectives: [
+      "Write part-to-part and part-to-whole ratios",
+      "Compare unit rates and best buys",
+      "Solve real-world map scaling problems",
+    ],
     createdAt: "2026-01-16T12:00:00.000Z",
     categories: [
       {
@@ -366,6 +382,12 @@ const RAW_DEMO_DECKS: readonly JeopardyEngineDeck[] = [
     gradeLevel: "Grade 7",
     standardCode: "C3 D2.His.1.6-8",
     subject: "Social Studies",
+    routineTag: "Test Prep",
+    objectives: [
+      "Identify key causes leading to independence",
+      "Match historical leaders to their roles",
+      "Explain why Saratoga was a turning point",
+    ],
     createdAt: "2026-01-17T12:00:00.000Z",
     categories: [
       {
@@ -540,11 +562,347 @@ const RAW_DEMO_DECKS: readonly JeopardyEngineDeck[] = [
   },
 ];
 
-export function createFreshDemoDecks(): JeopardyEngineDeck[] {
-  const validated: JeopardyEngineDeck[] = [];
-  for (const rawDeck of RAW_DEMO_DECKS) {
-    const cloned: unknown = JSON.parse(JSON.stringify(rawDeck));
-    const parsed = JeopardyEngineSchema.safeParse(cloned);
+const RAW_ALL_DECKS: readonly InteractiveDeck[] = [
+  ...RAW_JEOPARDY_DECKS,
+  {
+    id: "demo-sort-matter",
+    engineType: "touch_sort",
+    title: "Physical vs. Chemical Changes",
+    gradeLevel: "Grade 5",
+    standardCode: "NGSS 5-PS1-4",
+    subject: "Science",
+    routineTag: "NGSS Lab",
+    objectives: [
+      "Drag everyday phenomena into the right bucket",
+      "Spot evidence of a brand-new substance",
+      "Explain why melting stays physical",
+    ],
+    createdAt: "2026-01-18T12:00:00.000Z",
+    sortMode: "buckets",
+    prompt: "Drag (or tap) each change into either Physical Change or Chemical Change.",
+    buckets: [
+      { id: "b-phys", label: "Physical Change", accent: "indigo" },
+      { id: "b-chem", label: "Chemical Change", accent: "rose" },
+    ],
+    items: [
+      { id: "m1", text: "Ice cube melting into water", correctBucketId: "b-phys", explanation: "Only the state of matter changes; it is still H2O." },
+      { id: "m2", text: "Baking soda fizzing in vinegar", correctBucketId: "b-chem", explanation: "Gas bubbles show a new substance (CO2) formed." },
+      { id: "m3", text: "Paper folded into an airplane", correctBucketId: "b-phys", explanation: "Shape changed, but it is still paper." },
+      { id: "m4", text: "Iron nail rusting in the rain", correctBucketId: "b-chem", explanation: "Iron reacts with oxygen and water to create rust." },
+      { id: "m5", text: "Dissolving sugar in warm tea", correctBucketId: "b-phys", explanation: "Sugar spreads out evenly but can be recovered." },
+      { id: "m6", text: "Campfire wood burning to ash", correctBucketId: "b-chem", explanation: "Burning releases heat/light and forms ash and smoke." },
+      { id: "m7", text: "Cutting a fresh apple into slices", correctBucketId: "b-phys", explanation: "Cutting only changes size and shape." },
+      { id: "m8", text: "Toasting bread until golden brown", correctBucketId: "b-chem", explanation: "Heat creates new flavor and color molecules." },
+    ],
+  },
+  {
+    id: "demo-timeline-us",
+    engineType: "touch_sort",
+    title: "Road to the Constitution Timeline",
+    gradeLevel: "Grade 7",
+    standardCode: "C3 D2.His.1.6-8",
+    subject: "Social Studies",
+    routineTag: "Test Prep",
+    objectives: [
+      "Sequence 6 pivotal US founding events",
+      "Check cause-and-effect order on the board",
+      "Reveal dates after verifying order",
+    ],
+    createdAt: "2026-01-19T12:00:00.000Z",
+    sortMode: "timeline",
+    prompt: "Put these major US founding events in order from EARLIEST (top) to LATEST (bottom).",
+    buckets: [{ id: "timeline", label: "Chronological Order", accent: "amber" }, { id: "timeline-ref", label: "Reference", accent: "indigo" }],
+    items: [
+      { id: "t1", text: "The Stamp Act taxes colonial paper goods", correctBucketId: "timeline", orderIndex: 0, yearLabel: "1765", explanation: "Sparked widespread 'No taxation without representation' protests." },
+      { id: "t2", text: "Boston Tea Party in Boston Harbor", correctBucketId: "timeline", orderIndex: 1, yearLabel: "1773", explanation: "Colonists protested the Tea Act by dumping 342 chests of tea." },
+      { id: "t3", text: "Declaration of Independence adopted", correctBucketId: "timeline", orderIndex: 2, yearLabel: "1776", explanation: "Signed on July 4, officially declaring independence from Britain." },
+      { id: "t4", text: "British surrender at Yorktown", correctBucketId: "timeline", orderIndex: 3, yearLabel: "1781", explanation: "Ended major fighting during the Revolutionary War." },
+      { id: "t5", text: "Treaty of Paris signed", correctBucketId: "timeline", orderIndex: 4, yearLabel: "1783", explanation: "Officially recognized the United States as an independent nation." },
+      { id: "t6", text: "US Constitution drafted in Philadelphia", correctBucketId: "timeline", orderIndex: 5, yearLabel: "1787", explanation: "Created the three-branch framework of American government." },
+    ],
+  },
+  {
+    id: "demo-sort-grammar",
+    engineType: "touch_sort",
+    title: "Parts of Speech Sorting Arena",
+    gradeLevel: "Grade 4",
+    standardCode: "CCSS L.4.1",
+    subject: "ELA",
+    routineTag: "Bell Ringer",
+    objectives: [
+      "Sort vocabulary into Nouns, Verbs, Adjectives & Adverbs",
+      "Practice on touchscreens or whiteboards",
+      "Discuss tricky words together",
+    ],
+    createdAt: "2026-01-20T12:00:00.000Z",
+    sortMode: "buckets",
+    prompt: "Sort each classroom word into its correct part of speech bucket.",
+    buckets: [
+      { id: "g-noun", label: "Noun", accent: "indigo" },
+      { id: "g-verb", label: "Verb", accent: "emerald" },
+      { id: "g-adj", label: "Adjective", accent: "amber" },
+      { id: "g-adv", label: "Adverb", accent: "rose" },
+    ],
+    items: [
+      { id: "g1", text: "telescope", correctBucketId: "g-noun" },
+      { id: "g2", text: "discover", correctBucketId: "g-verb" },
+      { id: "g3", text: "curious", correctBucketId: "g-adj" },
+      { id: "g4", text: "quickly", correctBucketId: "g-adv" },
+      { id: "g5", text: "volcano", correctBucketId: "g-noun" },
+      { id: "g6", text: "whisper", correctBucketId: "g-verb" },
+      { id: "g7", text: "sparkling", correctBucketId: "g-adj" },
+      { id: "g8", text: "carefully", correctBucketId: "g-adv" },
+    ],
+  },
+  {
+    id: "demo-escape-fractions",
+    engineType: "escape_lock",
+    title: "Escape the Fraction Vault",
+    gradeLevel: "Grade 5",
+    standardCode: "CCSS 5.NF.A.2",
+    subject: "Math",
+    routineTag: "Escape Room",
+    objectives: [
+      "Unlock all 4 digits of the secret code",
+      "Solve equivalent fraction & decimal clues",
+      "Collaborate as a whole class before time runs out",
+    ],
+    createdAt: "2026-01-21T12:00:00.000Z",
+    storyIntro: "The classroom treasure vault is sealed! Solve 4 fraction puzzles together to unlock each digit of the 4-number passcode.",
+    victoryMessage: "Brilliant teamwork! Your class cracked the 4-digit Fraction Vault code!",
+    stages: [
+      {
+        id: "ef-1",
+        digit: "3",
+        clueTitle: "Lock 1 · Equivalent Slices",
+        question: "A pizza is cut into 8 slices. Maya eats 1/2 of the pizza and Leo eats 1/8. How many slices are LEFT?",
+        options: ["2 slices", "3 slices", "4 slices", "5 slices"],
+        correctIndex: 1,
+        hint: "1/2 of 8 slices is 4 slices. Add Leo's 1 slice, then subtract from 8.",
+        explanation: "4 + 1 = 5 slices eaten, so 8 − 5 = 3 slices remain! Digit 1 is 3.",
+      },
+      {
+        id: "ef-2",
+        digit: "6",
+        clueTitle: "Lock 2 · Missing Numerator",
+        question: "Which number makes this fraction equation true:  3/4 = ?/8",
+        options: ["4", "5", "6", "7"],
+        correctIndex: 2,
+        hint: "Multiply both top and bottom by 2.",
+        explanation: "3 × 2 = 6, so 3/4 = 6/8. Digit 2 is 6.",
+      },
+      {
+        id: "ef-3",
+        digit: "2",
+        clueTitle: "Lock 3 · Whole Numbers",
+        question: "Noah pours 4 half-cups of water into a pitcher. How many FULL cups are in the pitcher?",
+        options: ["1 cup", "2 cups", "3 cups", "4 cups"],
+        correctIndex: 1,
+        hint: "Two halves make 1 full cup.",
+        explanation: "4 × 1/2 = 4/2 = 2 full cups! Digit 3 is 2.",
+      },
+      {
+        id: "ef-4",
+        digit: "5",
+        clueTitle: "Lock 4 · Fraction to Tenths",
+        question: "How many tenths are equal to 1/2?",
+        options: ["2 tenths", "4 tenths", "5 tenths", "8 tenths"],
+        correctIndex: 2,
+        hint: "Half of 10 is the secret digit.",
+        explanation: "1/2 = 5/10 (0.5). The final digit is 5 — Vault Code: 3-6-2-5!",
+      },
+    ],
+  },
+  {
+    id: "demo-escape-cells",
+    engineType: "escape_lock",
+    title: "Lab Lockdown: Inside the Cell",
+    gradeLevel: "Grade 6",
+    standardCode: "NGSS MS-LS1-2",
+    subject: "Science",
+    routineTag: "Escape Room",
+    objectives: [
+      "Identify major cell organelles and functions",
+      "Distinguish plant cells from animal cells",
+      "Crack the 4-digit lab door passcode",
+    ],
+    createdAt: "2026-01-22T12:00:00.000Z",
+    storyIntro: "The microscope lab door locked during the cell unit! Use organelle clues to recover the 4-digit release code.",
+    victoryMessage: "Access granted! Your biology team unlocked the cell lab!",
+    stages: [
+      {
+        id: "ec-1",
+        digit: "1",
+        clueTitle: "Lock 1 · The Control Center",
+        question: "How many nuclei does a typical plant or animal cell have to store its DNA instructions?",
+        options: ["1 nucleus", "3 nuclei", "6 nuclei", "9 nuclei"],
+        correctIndex: 0,
+        hint: "Think of a city having one main town hall.",
+        explanation: "A typical eukaryotic cell has 1 nucleus. Digit 1 is 1.",
+      },
+      {
+        id: "ec-2",
+        digit: "4",
+        clueTitle: "Lock 2 · Plant-Only Parts",
+        question: "Count the TWO structures found in plant cells that animal cells do NOT have, then double that number.",
+        options: ["2", "4", "6", "8"],
+        correctIndex: 1,
+        hint: "Cell wall and chloroplasts give plants rigid shape and green light-catching power.",
+        explanation: "2 structures (cell wall + chloroplasts) × 2 = 4. Digit 2 is 4.",
+      },
+      {
+        id: "ec-3",
+        digit: "7",
+        clueTitle: "Lock 3 · Powerhouse Clue",
+        question: "Which organelle turns food into usable energy for the cell (its letter count minus 5 is the digit)?",
+        options: ["Mitochondria (12 − 5 = 7)", "Vacuole (7 − 5 = 2)", "Cytoplasm (9 − 5 = 4)", "Membrane (8 − 5 = 3)"],
+        correctIndex: 0,
+        hint: "It's famously nicknamed the 'powerhouse of the cell.'",
+        explanation: "Mitochondria supplies cellular energy (ATP). Digit 3 is 7.",
+      },
+      {
+        id: "ec-4",
+        digit: "2",
+        clueTitle: "Lock 4 · Gatekeeper Layer",
+        question: "How many words are in the name of the flexible barrier that controls what enters and leaves every cell?",
+        options: ["1 word", "2 words (cell membrane)", "3 words", "4 words"],
+        correctIndex: 1,
+        hint: "It surrounds both plant and animal cells.",
+        explanation: "'Cell membrane' has 2 words. Final code: 1-4-7-2!",
+      },
+    ],
+  },
+  {
+    id: "demo-debate-civics",
+    engineType: "four_corners",
+    title: "Digital Citizenship & Ethics Debate",
+    gradeLevel: "Grade 6",
+    standardCode: "CCSS SL.6.1",
+    subject: "ELA",
+    routineTag: "Civics Debate",
+    objectives: [
+      "Take a stand and move to a classroom corner",
+      "Use academic sentence stems for respectful debate",
+      "Tally live stances with zero student devices",
+    ],
+    createdAt: "2026-01-23T12:00:00.000Z",
+    rounds: [
+      {
+        id: "dc-r1",
+        prompt: "Should middle schools allow AI chatbots to help students brainstorm writing ideas?",
+        context: "Move to the corner that matches your thinking, then share one reason with your group.",
+        corners: [
+          { id: "c1", label: "Corner A · Strongly Agree", stance: "Yes — it works like a helpful tutor when used honestly.", accent: "emerald" },
+          { id: "c2", label: "Corner B · Mostly Agree", stance: "Yes, but only for outlines and feedback, not final drafts.", accent: "indigo" },
+          { id: "c3", label: "Corner C · Mostly Disagree", stance: "Usually no — students need to practice thinking first.", accent: "amber" },
+          { id: "c4", label: "Corner D · Strongly Disagree", stance: "No — AI weakens original creativity and writing voice.", accent: "rose" },
+        ],
+        sentenceStems: [
+          "I chose this corner because...",
+          "One piece of evidence that supports my view is...",
+          "I respect ___'s point, and I would add...",
+          "After hearing the other side, I'm wondering if...",
+        ],
+      },
+      {
+        id: "dc-r2",
+        prompt: "Should homework be replaced by 20 minutes of free-choice reading every night?",
+        context: "Think about math practice, family time, stress, and reading growth.",
+        corners: [
+          { id: "c1", label: "Corner A · Yes, All Reading", stance: "Daily choice reading builds curiosity across every subject.", accent: "emerald" },
+          { id: "c2", label: "Corner B · Mix Both", stance: "Combine short math practice with 15 minutes of reading.", accent: "indigo" },
+          { id: "c3", label: "Corner C · Subject Practice", stance: "Keep targeted homework so skills really stick.", accent: "amber" },
+          { id: "c4", label: "Corner D · No Homework", stance: "After-school hours should be for rest, sports, and family.", accent: "rose" },
+        ],
+        sentenceStems: [
+          "From a student's perspective...",
+          "A benefit of this approach is..., while a challenge is...",
+          "Can we test a compromise like...?",
+        ],
+      },
+      {
+        id: "dc-r3",
+        prompt: "Is it ever okay to post a photo of a friend online without asking them first?",
+        context: "Consider digital footprints, privacy, and funny group memories.",
+        corners: [
+          { id: "c1", label: "Corner A · Always Ask First", stance: "Respect means getting permission every single time.", accent: "emerald" },
+          { id: "c2", label: "Corner B · Only Close Friends", stance: "Private group chats feel different from public posts.", accent: "indigo" },
+          { id: "c3", label: "Corner C · If It's Flattering", stance: "Positive school event photos are usually fine.", accent: "amber" },
+          { id: "c4", label: "Corner D · Depends on Context", stance: "Public crowd shots are hard to ask everyone about.", accent: "rose" },
+        ],
+        sentenceStems: [
+          "Online privacy matters because...",
+          "If someone posted a photo of me, I would feel...",
+          "A fair classroom rule would be...",
+        ],
+      },
+    ],
+  },
+  {
+    id: "demo-vocab-esl",
+    engineType: "vocab_match",
+    title: "Bilingual Science Lab Match (EN ↔ ES)",
+    gradeLevel: "Grade 5",
+    standardCode: "WIDA / NGSS",
+    subject: "ESL",
+    routineTag: "ELL Support",
+    subtitle: "Flip cards to pair English science terms with their Spanish matches!",
+    objectives: [
+      "Build dual-language science vocabulary",
+      "Pair 8 core EN ↔ ES lab terms as a class",
+      "Beat your team's fewest moves record",
+    ],
+    createdAt: "2026-01-24T12:00:00.000Z",
+    pairs: [
+      { id: "ve-1", term: "Ecosystem", match: "Ecosistema", categoryTag: "Life" },
+      { id: "ve-2", term: "Producer", match: "Productor", categoryTag: "Life" },
+      { id: "ve-3", term: "Evaporation", match: "Evaporación", categoryTag: "Water" },
+      { id: "ve-4", term: "Gravity", match: "Gravedad", categoryTag: "Force" },
+      { id: "ve-5", term: "Hypothesis", match: "Hipótesis", categoryTag: "Lab" },
+      { id: "ve-6", term: "Solar Energy", match: "Energía solar", categoryTag: "Energy" },
+      { id: "ve-7", term: "Decomposer", match: "Descomponedor", categoryTag: "Life" },
+      { id: "ve-8", term: "Mixture", match: "Mezcla", categoryTag: "Matter" },
+    ],
+  },
+  {
+    id: "demo-vocab-geometry",
+    engineType: "vocab_match",
+    title: "Geometry Formulas & Shapes Match",
+    gradeLevel: "Grade 7",
+    standardCode: "CCSS 7.G.B.4",
+    subject: "Math",
+    routineTag: "Test Prep",
+    subtitle: "Match each geometry concept to its correct formula or property.",
+    objectives: [
+      "Recall area & circumference formulas fast",
+      "Strengthen mental math before quizzes",
+      "Celebrate low move counts with team points",
+    ],
+    createdAt: "2026-01-25T12:00:00.000Z",
+    pairs: [
+      { id: "vg-1", term: "Area of a Triangle", match: "A = ½ × base × height" },
+      { id: "vg-2", term: "Circumference", match: "C = π × diameter" },
+      { id: "vg-3", term: "Area of a Circle", match: "A = π × r²" },
+      { id: "vg-4", term: "Right Angle", match: "Exactly 90 degrees" },
+      { id: "vg-5", term: "Complementary Angles", match: "Two angles summing to 90°" },
+      { id: "vg-6", term: "Supplementary Angles", match: "Two angles summing to 180°" },
+    ],
+  },
+];
+
+const STARTER_IDS: readonly string[] = [
+  "demo-ecosystems",
+  "demo-sort-matter",
+  "demo-escape-fractions",
+  "demo-debate-civics",
+  "demo-vocab-esl",
+];
+
+function cloneAndValidate(source: readonly InteractiveDeck[]): InteractiveDeck[] {
+  const validated: InteractiveDeck[] = [];
+  for (const raw of source) {
+    const cloned: unknown = JSON.parse(JSON.stringify(raw));
+    const parsed = InteractiveDeckSchema.safeParse(cloned);
     if (parsed.success) {
       validated.push(parsed.data);
     }
@@ -552,7 +910,20 @@ export function createFreshDemoDecks(): JeopardyEngineDeck[] {
   return validated;
 }
 
-export function getDemoDeckById(deckId: string): JeopardyEngineDeck | undefined {
-  const decks = createFreshDemoDecks();
-  return decks.find((deck) => deck.id === deckId);
+/** Returns all 11 built-in templates for the Template Gallery. */
+export function createFreshDemoDecks(): InteractiveDeck[] {
+  return cloneAndValidate(RAW_ALL_DECKS);
+}
+
+/** Returns 5 curated starter decks (one per interactive engine) for initial "My Decks". */
+export function createStarterMyDecks(): InteractiveDeck[] {
+  const all = cloneAndValidate(RAW_ALL_DECKS);
+  const picked = STARTER_IDS.map((id) => all.find((deck) => deck.id === id)).filter(
+    (deck): deck is InteractiveDeck => deck !== undefined,
+  );
+  return picked.length > 0 ? picked : all.slice(0, 5);
+}
+
+export function getDemoDeckById(deckId: string): InteractiveDeck | undefined {
+  return createFreshDemoDecks().find((deck) => deck.id === deckId);
 }

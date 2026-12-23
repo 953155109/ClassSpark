@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { createFreshDemoDecks } from "../data/demoDecks";
+import { createStarterMyDecks } from "../data/demoDecks";
 import {
   PersistedAppStateSchema,
   TEAM_COLORS,
@@ -13,7 +13,7 @@ import {
 import type { InteractiveDeck } from "../schemas/deckSchema";
 import { loadValidatedStorage, saveStorage } from "../utils/storage";
 
-export const STORAGE_KEY = "classspark_state_v1";
+export const STORAGE_KEY = "classspark_state_v2";
 
 const DEFAULT_TEAMS: readonly Team[] = [
   { id: "team-1", name: "Blue Rockets", color: "indigo", score: 0 },
@@ -45,8 +45,10 @@ const DEFAULT_BYOK: ByokConfig = {
 };
 
 function hasBoardProgress(decks: readonly InteractiveDeck[]): boolean {
-  return decks.some((deck) =>
-    deck.categories.some((cat) => cat.tiles.some((tile) => tile.answered)),
+  return decks.some(
+    (deck) =>
+      deck.engineType === "jeopardy_battle" &&
+      deck.categories.some((cat) => cat.tiles.some((tile) => tile.answered)),
   );
 }
 
@@ -70,7 +72,7 @@ function hydrateInitialState(): InitialHydration {
 
   const freshState: PersistedAppState = {
     version: 1,
-    decks: createFreshDemoDecks(),
+    decks: createStarterMyDecks(),
     teams: DEFAULT_TEAMS.map((team) => ({ ...team })),
     roster: {
       names: [...DEFAULT_ROSTER.names],
@@ -167,7 +169,7 @@ export const useClassSparkStore = create<ClassSparkStore>((set) => ({
 
   restoreDemoTemplates: () =>
     set((state) => {
-      const fresh = createFreshDemoDecks();
+      const fresh = createStarterMyDecks();
       const existingIds = new Set(state.decks.map((deck) => deck.id));
       const missing = fresh.filter((deck) => !existingIds.has(deck.id));
       return {
@@ -178,7 +180,7 @@ export const useClassSparkStore = create<ClassSparkStore>((set) => ({
   markTileAnswered: (deckId, tileId, answered) =>
     set((state) => ({
       decks: state.decks.map((deck) => {
-        if (deck.id !== deckId) {
+        if (deck.id !== deckId || deck.engineType !== "jeopardy_battle") {
           return deck;
         }
         return {
@@ -200,7 +202,7 @@ export const useClassSparkStore = create<ClassSparkStore>((set) => ({
   resetBoard: (deckId) =>
     set((state) => ({
       decks: state.decks.map((deck) => {
-        if (deck.id !== deckId) {
+        if (deck.id !== deckId || deck.engineType !== "jeopardy_battle") {
           return deck;
         }
         return {

@@ -1,6 +1,7 @@
 import { Eye, EyeOff, KeyRound, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ByokConfig } from "../schemas/appSchema";
+import { useT } from "../i18n/useT";
 
 interface ByokSettingsModalProps {
   isOpen: boolean;
@@ -15,6 +16,7 @@ export function ByokSettingsModal({
   onSave,
   onClose,
 }: ByokSettingsModalProps) {
+  const { t, lang } = useT();
   const [baseUrl, setBaseUrl] = useState(config.baseUrl);
   const [apiKey, setApiKey] = useState(config.apiKey);
   const [model, setModel] = useState(config.model);
@@ -71,10 +73,10 @@ export function ByokSettingsModal({
             </span>
             <div>
               <h2 id="byok-settings-title" className="text-base font-bold text-slate-900">
-                OpenAI-Compatible API Settings
+                {t("OpenAI-Compatible API Settings", "OpenAI 兼容 API 设置")}
               </h2>
               <p className="text-xs text-slate-500">
-                Bring your own key for live Structured JSON game generation.
+                {t("Bring your own key for live Structured JSON game generation.", "自带 Key，实时生成结构化 JSON 游戏。")}
               </p>
             </div>
           </div>
@@ -91,7 +93,7 @@ export function ByokSettingsModal({
         <form onSubmit={handleSave} className="space-y-4 p-6">
           <div>
             <label htmlFor="byok-base-url" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Base URL
+              {t("Base URL", "接口地址 Base URL")}
             </label>
             <input
               id="byok-base-url"
@@ -103,13 +105,13 @@ export function ByokSettingsModal({
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500"
             />
             <p className="mt-1 text-xs text-slate-500">
-              Works with OpenAI, OpenRouter, Groq, Together, or any OpenAI-compatible endpoint.
+              {t("Works with OpenAI, OpenRouter, Groq, Together, or any OpenAI-compatible endpoint.", "支持 OpenAI、OpenRouter、Groq、Together 或任何 OpenAI 兼容接口。")}
             </p>
           </div>
 
           <div>
             <label htmlFor="byok-api-key" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-              API Key
+              {t("API Key", "API 密钥")}
             </label>
             <div className="relative">
               <input
@@ -124,7 +126,7 @@ export function ByokSettingsModal({
               <button
                 type="button"
                 onClick={() => setShowKey((prev) => !prev)}
-                aria-label={showKey ? "Hide API key" : "Show API key"}
+                aria-label={showKey ? t("Hide API key", "隐藏密钥") : t("Show API key", "显示密钥")}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               >
                 {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -134,7 +136,7 @@ export function ByokSettingsModal({
 
           <div>
             <label htmlFor="byok-model" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Model Name
+              {t("Model Name", "模型名称")}
             </label>
             <input
               id="byok-model"
@@ -150,9 +152,9 @@ export function ByokSettingsModal({
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">
             <div className="mb-1 flex items-center gap-1.5 font-semibold">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              Local Browser Storage Only
+              {t("Local Browser Storage Only", "仅保存在本地浏览器")}
             </div>
-            Your API key stays inside this browser’s <code className="rounded bg-white px-1 py-0.5">localStorage</code> and is sent directly to your configured Base URL. Responses are strictly verified with <code className="rounded bg-white px-1 py-0.5">JeopardyEngineSchema.safeParse()</code>.
+            {lang === "zh" ? (<>你的 API Key 只保存在本浏览器的 <code className="rounded bg-white px-1 py-0.5">localStorage</code> 中，并直接发送到你配置的 Base URL。返回内容会用 <code className="rounded bg-white px-1 py-0.5">JeopardyEngineSchema.safeParse()</code> 严格校验。</>) : (<>Your API key stays inside this browser’s <code className="rounded bg-white px-1 py-0.5">localStorage</code> and is sent directly to your configured Base URL. Responses are strictly verified with <code className="rounded bg-white px-1 py-0.5">JeopardyEngineSchema.safeParse()</code>.</>)}
           </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-2">
@@ -165,20 +167,20 @@ export function ByokSettingsModal({
               }}
               className="mr-auto rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
             >
-              Clear Key
+              {t("Clear Key", "清除密钥")}
             </button>
             <button
               type="button"
               onClick={onClose}
               className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
             >
-              Cancel
+              {t("Cancel", "取消")}
             </button>
             <button
               type="submit"
               className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-bold text-white transition hover:bg-indigo-500"
             >
-              Save Settings
+              {t("Save Settings", "保存设置")}
             </button>
           </div>
         </form>

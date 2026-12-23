@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   ArrowLeft,
+  BookmarkPlus,
   Check,
   History,
   Maximize2,
@@ -11,8 +12,20 @@ import {
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { FloatingTeacherDock } from "../components/FloatingTeacherDock";
+import { LanguageSwitch } from "../components/LanguageSwitch";
 import { QuestionModal } from "../components/QuestionModal";
-import type { JeopardyTile } from "../schemas/deckSchema";
+import { EscapeLockEngine } from "../components/engines/EscapeLockEngine";
+import { FourCornersEngine } from "../components/engines/FourCornersEngine";
+import { StepExplorerEngine } from "../components/engines/StepExplorerEngine";
+import { TouchSortEngine } from "../components/engines/TouchSortEngine";
+import { VocabMatchEngine } from "../components/engines/VocabMatchEngine";
+import { getTemplateById } from "../data/templateCatalog93";
+import { useT } from "../i18n/useT";
+import {
+  InteractiveDeckSchema,
+  getEngineLabel,
+  type JeopardyTile,
+} from "../schemas/deckSchema";
 import { useClassSparkStore } from "../store/useClassSparkStore";
 import { playClick } from "../utils/soundEngine";
 
@@ -30,12 +43,14 @@ interface ActiveTileSelection {
 
 export function PlayPage() {
   const { deckId } = useParams<{ deckId: string }>();
+  const { t, lang } = useT();
 
   const decks = useClassSparkStore((state) => state.decks);
   const teams = useClassSparkStore((state) => state.teams);
   const soundMuted = useClassSparkStore((state) => state.soundMuted);
   const recoveredFromStorage = useClassSparkStore((state) => state.recoveredFromStorage);
 
+  const addDeck = useClassSparkStore((state) => state.addDeck);
   const markTileAnswered = useClassSparkStore((state) => state.markTileAnswered);
   const resetBoard = useClassSparkStore((state) => state.resetBoard);
   const adjustTeamScore = useClassSparkStore((state) => state.adjustTeamScore);
@@ -43,18 +58,27 @@ export function PlayPage() {
   const dismissRecoveryBanner = useClassSparkStore((state) => state.dismissRecoveryBanner);
 
   const [selectedTile, setSelectedTile] = useState<ActiveTileSelection | null>(null);
+  const [previewAnsweredIds, setPreviewAnsweredIds] = useState<string[]>([]);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const deck = decks.find((item) => item.id === deckId) ?? null;
+  const savedDeck = decks.find((item) => item.id === deckId) ?? null;
+  const deck =
+    savedDeck ?? (deckId !== undefined ? getTemplateById(deckId) ?? null : null);
+  const isSavedDeck = savedDeck !== null;
 
   useEffect(() => {
-    if (deck !== null) {
+    setSelectedTile(null);
+    setPreviewAnsweredIds([]);
+  }, [deckId]);
+
+  useEffect(() => {
+    if (deck !== null && isSavedDeck) {
       setActiveSession({
         deckId: deck.id,
         updatedAt: new Date().toISOString(),
       });
     }
-  }, [deck?.id, setActiveSession]);
+  }, [deck?.id, isSavedDeck, setActiveSession]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -73,7 +97,7 @@ export function PlayPage() {
         await document.exitFullscreen();
       }
     } catch {
-      // Fullscreen may be blocked by browser sandbox/iframe permissions.
+      // Ignore fullscreen denial in restricted environments.
     }
   };
 
@@ -81,38 +105,97 @@ export function PlayPage() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-6 text-center text-white">
         <AlertCircle className="h-12 w-12 text-amber-400" />
-        <h1 className="mt-4 text-2xl font-extrabold">Game board not found</h1>
+        <h1 className="mt-4 text-2xl font-extrabold">
+          {t("Interactive deck not found", "未找到互动课件")}
+        </h1>
         <p className="mt-2 max-w-md text-sm text-slate-400">
-          This deck may have been deleted from your browser storage. Return to the studio or launch our built-in 5th Grade Science demo board.
+          {t(
+            "This deck may have been deleted from your browser storage. Return to Courseware Studio or launch our built-in 5th Grade Science board.",
+            "这个课件可能已被删除。请返回互动课件工作室，或启动内置的 5 年级科学示范棋盘。",
+          )}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
             to="/app"
             className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-500"
           >
-            Back to Studio
+            {t("Back to Studio", "返回工作室")}
           </Link>
           <Link
             to="/play/demo-ecosystems"
             className="rounded-xl border border-slate-700 bg-slate-900 px-5 py-2.5 text-sm font-bold text-slate-200 hover:bg-slate-800"
           >
-            Play Demo Board
+            {t("Play Demo Board", "试玩 Demo 棋盘")}
           </Link>
         </div>
       </div>
     );
   }
 
-  const totalTiles = deck.categories.reduce((sum, cat) => sum + cat.tiles.length, 0);
-  const answeredTiles = deck.categories.reduce(
-    (sum, cat) => sum + cat.tiles.filter((tile) => tile.answered).length,
-    0,
-  );
-  const allComplete = answeredTiles === totalTiles && totalTiles > 0;
+  const isJeopardy = deck.engineType === "jeopardy_battle";
+  const isTileAnswered = (tile: JeopardyTile) =>
+    isSavedDeck ? tile.answered : previewAnsweredIds.includes(tile.id);
+
+  const handleMarkTileAnswered = (tileId: string) => {
+    if (isSavedDeck) {
+      markTileAnswered(deck.id, tileId, true);
+      return;
+    }
+    setPreviewAnsweredIds((prev) =>
+      prev.includes(tileId) ? prev : [...prev, tileId],
+    );
+  };
+
+  const handleResetBoard = () => {
+    if (isSavedDeck) {
+      resetBoard(deck.id);
+      return;
+    }
+    setPreviewAnsweredIds([]);
+  };
+
+  const handleSaveToLibrary = () => {
+    playClick(soundMuted);
+    const cloned: unknown = JSON.parse(JSON.stringify(deck));
+    const parsed = InteractiveDeckSchema.safeParse(cloned);
+    if (!parsed.success) {
+      return;
+    }
+    if (
+      parsed.data.engineType === "jeopardy_battle" &&
+      previewAnsweredIds.length > 0
+    ) {
+      const answeredSet = new Set(previewAnsweredIds);
+      addDeck({
+        ...parsed.data,
+        categories: parsed.data.categories.map((cat) => ({
+          ...cat,
+          tiles: cat.tiles.map((tile) => ({
+            ...tile,
+            answered: answeredSet.has(tile.id) || tile.answered,
+          })),
+        })),
+      });
+      setPreviewAnsweredIds([]);
+      return;
+    }
+    addDeck(parsed.data);
+  };
+
+  const totalTiles = isJeopardy
+    ? deck.categories.reduce((sum, cat) => sum + cat.tiles.length, 0)
+    : 0;
+  const answeredTiles = isJeopardy
+    ? deck.categories.reduce(
+        (sum, cat) => sum + cat.tiles.filter((tile) => isTileAnswered(tile)).length,
+        0,
+      )
+    : 0;
+  const allComplete = isJeopardy && answeredTiles === totalTiles && totalTiles > 0;
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-slate-950 text-white">
-      {/* Top Whiteboard Control Bar */}
+      {/* Shared Whiteboard Top Bar */}
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950 px-4 py-2.5 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Link
@@ -120,41 +203,62 @@ export function PlayPage() {
             className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-800 hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span className="hidden sm:inline">Studio</span>
+            <span className="hidden sm:inline">{t("Studio", "课件库")}</span>
           </Link>
           <div className="min-w-0">
             <h1 className="truncate text-base font-extrabold tracking-tight text-white sm:text-xl">
               {deck.title}
             </h1>
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-400">
-              <span className="text-indigo-300">{deck.gradeLevel}</span>
+              <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-indigo-300">
+                {getEngineLabel(deck.engineType, lang)}
+              </span>
+              <span>{deck.gradeLevel}</span>
               {deck.standardCode ? (
                 <>
                   <span>•</span>
                   <span className="text-emerald-300">{deck.standardCode}</span>
                 </>
               ) : null}
-              <span>•</span>
-              <span>
-                {answeredTiles} / {totalTiles} answered
-              </span>
+              {isJeopardy ? (
+                <>
+                  <span>•</span>
+                  <span>
+                    {answeredTiles} / {totalTiles} {t("answered", "已答")}
+                  </span>
+                </>
+              ) : null}
             </div>
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              playClick(soundMuted);
-              resetBoard(deck.id);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-800 hover:text-white"
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span className="hidden sm:inline">Reset Board</span>
-          </button>
-
+          <LanguageSwitch tone="dark" />
+          {!isSavedDeck ? (
+            <button
+              type="button"
+              onClick={handleSaveToLibrary}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/50 bg-emerald-950/60 px-3 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-900/70 hover:text-white"
+            >
+              <BookmarkPlus className="h-4 w-4" />
+              <span className="hidden sm:inline">
+                {t("Save to My Decks", "保存到我的课件")}
+              </span>
+            </button>
+          ) : null}
+          {isJeopardy ? (
+            <button
+              type="button"
+              onClick={() => {
+                playClick(soundMuted);
+                handleResetBoard();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-800 hover:text-white"
+            >
+              <RotateCcw className="h-4 w-4" />
+              <span className="hidden sm:inline">{t("Reset Board", "重置棋盘")}</span>
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => void handleToggleFullscreen()}
@@ -163,136 +267,188 @@ export function PlayPage() {
             {isFullscreen ? (
               <>
                 <Minimize2 className="h-4 w-4" />
-                <span className="hidden sm:inline">Exit</span>
+                <span className="hidden sm:inline">{t("Exit", "退出全屏")}</span>
               </>
             ) : (
               <>
                 <Maximize2 className="h-4 w-4" />
-                <span className="hidden sm:inline">Fullscreen</span>
+                <span className="hidden sm:inline">{t("Fullscreen", "全屏")}</span>
               </>
             )}
           </button>
         </div>
       </header>
 
-      {/* Subtle Recovery Notice Toast */}
-      {recoveredFromStorage && answeredTiles > 0 ? (
+      {/* Recovery Toast */}
+      {isJeopardy && isSavedDeck && recoveredFromStorage && answeredTiles > 0 ? (
         <div className="mx-4 mt-2 flex shrink-0 items-center justify-between gap-2 rounded-xl border border-indigo-400/40 bg-indigo-950/70 px-4 py-1.5 text-xs text-indigo-100 sm:mx-6">
           <span className="inline-flex items-center gap-2">
             <History className="h-3.5 w-3.5 text-indigo-300" />
-            Live match recovered from local browser storage ({answeredTiles}/{totalTiles} tiles already played).
+            {t(
+              `Live match recovered from local browser storage (${answeredTiles}/${totalTiles} tiles already played).`,
+              `已从本地浏览器存储恢复对局（已玩 ${answeredTiles}/${totalTiles} 格）。`,
+            )}
           </span>
           <button
             type="button"
             onClick={dismissRecoveryBanner}
             className="font-bold text-indigo-200 hover:text-white"
           >
-            Dismiss
+            {t("Dismiss", "忽略")}
           </button>
         </div>
       ) : null}
 
-      {/* Main 4x4 Battle Grid */}
-      <main className="flex min-h-0 flex-1 flex-col px-3 pb-20 pt-3 sm:px-6 sm:pb-24 sm:pt-4">
-        {allComplete ? (
-          <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-950/70 px-5 py-2.5 text-sm font-bold text-emerald-100">
-            <span>
-              🎉 Board complete! Check the Team Scoreboard below or start a fresh rematch.
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                playClick(soundMuted);
-                resetBoard(deck.id);
-              }}
-              className="rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400"
-            >
-              Play Again
-            </button>
-          </div>
-        ) : null}
-
-        <div className="grid min-h-0 flex-1 grid-cols-4 grid-rows-[auto_repeat(4,minmax(0,1fr))] gap-2.5 sm:gap-3.5">
-          {/* Category Headers */}
-          {deck.categories.map((category, idx) => (
-            <div
-              key={category.id}
-              className={`flex items-center justify-center rounded-2xl border bg-gradient-to-b px-2 py-3 text-center shadow-lg sm:px-4 sm:py-4 ${
-                CATEGORY_COLORS[idx] ?? CATEGORY_COLORS[0]
-              }`}
-            >
-              <span className="line-clamp-2 text-xs font-black uppercase tracking-wide text-white sm:text-base lg:text-xl">
-                {category.name}
-              </span>
-            </div>
-          ))}
-
-          {/* 4x4 Point Tiles */}
-          {[0, 1, 2, 3].map((rowIndex) =>
-            deck.categories.map((category) => {
-              const tile = category.tiles[rowIndex];
-              if (tile === undefined) {
-                return null;
-              }
-              return (
+      {/* Engine Stage */}
+      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-2 pt-3 sm:px-6 sm:pt-4">
+        {deck.engineType === "jeopardy_battle" ? (
+          <div className="flex min-h-0 flex-1 flex-col pb-20 sm:pb-24">
+            {allComplete ? (
+              <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-950/70 px-5 py-2.5 text-sm font-bold text-emerald-100">
+                <span>
+                  🎉{" "}
+                  {t(
+                    "Board complete! Check the Team Scoreboard below or start a fresh rematch.",
+                    "棋盘已全部完成！查看下方小组计分板，或重新开始一局。",
+                  )}
+                </span>
                 <button
-                  key={tile.id}
                   type="button"
-                  onClick={() =>
-                    setSelectedTile({ categoryName: category.name, tile })
-                  }
-                  aria-label={`${category.name} for ${tile.points} points${
-                    tile.answered ? " (already answered)" : ""
-                  }`}
-                  className={`group relative flex min-h-0 flex-col items-center justify-center rounded-2xl border-2 transition-all duration-150 ${
-                    tile.answered
-                      ? "border-slate-800 bg-slate-900/50 text-slate-600 hover:border-slate-600 hover:text-slate-400"
-                      : "border-indigo-500/40 bg-gradient-to-b from-slate-900 to-indigo-950/90 text-amber-300 shadow-lg hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-amber-400/15"
+                  onClick={() => {
+                    playClick(soundMuted);
+                    handleResetBoard();
+                  }}
+                  className="rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400"
+                >
+                  {t("Play Again", "再玩一次")}
+                </button>
+              </div>
+            ) : null}
+
+            <div className="grid min-h-0 flex-1 grid-cols-4 grid-rows-[auto_repeat(4,minmax(0,1fr))] gap-2.5 sm:gap-3.5">
+              {deck.categories.map((category, idx) => (
+                <div
+                  key={category.id}
+                  className={`flex items-center justify-center rounded-2xl border bg-gradient-to-b px-2 py-3 text-center shadow-lg sm:px-4 sm:py-4 ${
+                    CATEGORY_COLORS[idx] ?? CATEGORY_COLORS[0]
                   }`}
                 >
-                  {tile.answered ? (
-                    <div className="flex flex-col items-center gap-1">
-                      <Check className="h-7 w-7 text-slate-600 sm:h-9 sm:w-9" />
-                      <span className="text-xs font-bold line-through sm:text-sm">
-                        ${tile.points}
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="text-3xl font-black tracking-tight tabular-nums sm:text-5xl lg:text-6xl">
-                      ${tile.points}
-                    </span>
-                  )}
+                  <span className="line-clamp-2 text-xs font-black uppercase tracking-wide text-white sm:text-base lg:text-xl">
+                    {category.name}
+                  </span>
+                </div>
+              ))}
 
-                  {!tile.answered && tile.isDailyDouble ? (
-                    <Star
-                      className="sr-only"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                </button>
-              );
-            }),
-          )}
-        </div>
+              {[0, 1, 2, 3].map((rowIndex) =>
+                deck.categories.map((category) => {
+                  const tile = category.tiles[rowIndex];
+                  if (tile === undefined) {
+                    return null;
+                  }
+                  const answered = isTileAnswered(tile);
+                  return (
+                    <button
+                      key={tile.id}
+                      type="button"
+                      onClick={() =>
+                        setSelectedTile({
+                          categoryName: category.name,
+                          tile: { ...tile, answered },
+                        })
+                      }
+                      aria-label={`${category.name} for ${tile.points} points${
+                        answered ? " (already answered)" : ""
+                      }`}
+                      className={`group relative flex min-h-0 flex-col items-center justify-center rounded-2xl border-2 transition-all duration-150 ${
+                        answered
+                          ? "border-slate-800 bg-slate-900/50 text-slate-600 hover:border-slate-600 hover:text-slate-400"
+                          : "border-indigo-500/40 bg-gradient-to-b from-slate-900 to-indigo-950/90 text-amber-300 shadow-lg hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-amber-400/15"
+                      }`}
+                    >
+                      {answered ? (
+                        <div className="flex flex-col items-center gap-1">
+                          <Check className="h-7 w-7 text-slate-600 sm:h-9 sm:w-9" />
+                          <span className="text-xs font-bold line-through sm:text-sm">
+                            ${tile.points}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-3xl font-black tracking-tight tabular-nums sm:text-5xl lg:text-6xl">
+                          ${tile.points}
+                        </span>
+                      )}
+                      {!answered && tile.isDailyDouble ? (
+                        <Star className="sr-only" aria-hidden="true" />
+                      ) : null}
+                    </button>
+                  );
+                }),
+              )}
+            </div>
+          </div>
+        ) : deck.engineType === "touch_sort" ? (
+          <TouchSortEngine
+            key={deck.id}
+            deck={deck}
+            teams={teams}
+            soundMuted={soundMuted}
+            onAwardTeam={adjustTeamScore}
+          />
+        ) : deck.engineType === "escape_lock" ? (
+          <EscapeLockEngine
+            key={deck.id}
+            deck={deck}
+            teams={teams}
+            soundMuted={soundMuted}
+            onAwardTeam={adjustTeamScore}
+          />
+        ) : deck.engineType === "four_corners" ? (
+          <FourCornersEngine key={deck.id} deck={deck} soundMuted={soundMuted} />
+        ) : deck.engineType === "step_explorer" ? (
+          <StepExplorerEngine
+            key={deck.id}
+            deck={deck}
+            teams={teams}
+            soundMuted={soundMuted}
+            onAwardTeam={adjustTeamScore}
+          />
+        ) : (
+          <VocabMatchEngine
+            key={deck.id}
+            deck={deck}
+            teams={teams}
+            soundMuted={soundMuted}
+            onAwardTeam={adjustTeamScore}
+          />
+        )}
       </main>
 
-      {/* Fullscreen Question Modal */}
-      <QuestionModal
-        categoryName={selectedTile?.categoryName ?? ""}
-        tile={selectedTile?.tile ?? null}
-        teams={teams}
-        soundMuted={soundMuted}
-        onAwardTeam={(teamId, points, tileId) => {
-          adjustTeamScore(teamId, points);
-          markTileAnswered(deck.id, tileId, true);
-        }}
-        onMarkNoPoints={(tileId) => {
-          markTileAnswered(deck.id, tileId, true);
-        }}
-        onClose={() => setSelectedTile(null)}
-      />
+      {/* Jeopardy Question Modal */}
+      {isJeopardy ? (
+        <QuestionModal
+          categoryName={selectedTile?.categoryName ?? ""}
+          tile={
+            selectedTile !== null
+              ? {
+                  ...selectedTile.tile,
+                  answered: isTileAnswered(selectedTile.tile),
+                }
+              : null
+          }
+          teams={teams}
+          soundMuted={soundMuted}
+          onAwardTeam={(teamId, points, tileId) => {
+            adjustTeamScore(teamId, points);
+            handleMarkTileAnswered(tileId);
+          }}
+          onMarkNoPoints={(tileId) => {
+            handleMarkTileAnswered(tileId);
+          }}
+          onClose={() => setSelectedTile(null)}
+        />
+      ) : null}
 
-      {/* Persistent Collapsible Floating Teacher Dock */}
+      {/* Persistent Collapsible Floating Teacher Dock across ALL 5 engines */}
       <FloatingTeacherDock />
     </div>
   );

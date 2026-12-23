@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { TEAM_COLORS, type Team, type TeamColor } from "../schemas/appSchema";
 import { useClassSparkStore } from "../store/useClassSparkStore";
+import { useT } from "../i18n/useT";
 import { validateRosterLines, type PiiViolation } from "../utils/piiGuard";
 import {
   playClick,
@@ -45,6 +46,7 @@ function formatClock(totalSeconds: number): string {
 }
 
 export function FloatingTeacherDock() {
+  const { t, lang } = useT();
   const teams = useClassSparkStore((state) => state.teams);
   const roster = useClassSparkStore((state) => state.roster);
   const soundMuted = useClassSparkStore((state) => state.soundMuted);
@@ -64,7 +66,7 @@ export function FloatingTeacherDock() {
   const [activeTab, setActiveTab] = useState<DockTab>("none");
 
   // Random Picker state
-  const [displayedName, setDisplayedName] = useState<string>("Ready to spin!");
+  const [displayedName, setDisplayedName] = useState<string | null>(null);
   const [isSpinning, setIsSpinning] = useState(false);
   const [rosterOpen, setRosterOpen] = useState(false);
   const [rosterDraft, setRosterDraft] = useState(roster.names.join("\n"));
@@ -126,12 +128,12 @@ export function FloatingTeacherDock() {
       return;
     }
     if (roster.names.length === 0) {
-      setDisplayedName("Add student initials in Roster!");
+      setDisplayedName(t("Add student initials in Roster!", "请先在名单中添加学生姓名缩写！"));
       setRosterOpen(true);
       return;
     }
     if (remainingPool.length === 0) {
-      setDisplayedName("Everyone picked! Reset round to spin again.");
+      setDisplayedName(t("Everyone picked! Reset round to spin again.", "大家都抽过了！重置本轮后再抽。"));
       return;
     }
 
@@ -171,7 +173,7 @@ export function FloatingTeacherDock() {
     setPiiViolations([]);
     setRosterNames(result.names);
     setRosterSavedNotice(
-      `Saved ${result.names.length} Zero-PII display ${result.names.length === 1 ? "name" : "names"} locally.`,
+      t(`Saved ${result.names.length} Zero-PII display ${result.names.length === 1 ? "name" : "names"} locally.`, `已在本地保存 ${result.names.length} 个零隐私显示名。`),
     );
     window.setTimeout(() => setRosterSavedNotice(null), 2500);
   };
@@ -204,17 +206,17 @@ export function FloatingTeacherDock() {
               {activeTab === "teams" ? (
                 <>
                   <Users className="h-4 w-4 text-indigo-400" />
-                  Team Scoreboard ({teams.length}/6 Teams)
+                  {t("Team Scoreboard", "小组计分板")} ({teams.length}/6)
                 </>
               ) : activeTab === "picker" ? (
                 <>
                   <Shuffle className="h-4 w-4 text-amber-300" />
-                  Zero-PII Random Name Picker
+                  {t("Zero-PII Random Name Picker", "零隐私随机点名")}
                 </>
               ) : (
                 <>
                   <Clock className="h-4 w-4 text-cyan-300" />
-                  Classroom Timer
+                  {t("Classroom Timer", "课堂计时器")}
                 </>
               )}
             </h3>
@@ -224,7 +226,7 @@ export function FloatingTeacherDock() {
               aria-label="Collapse tool drawer"
               className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white"
             >
-              Collapse
+              {t("Collapse", "收起")}
               <ChevronDown className="h-4 w-4" />
             </button>
           </div>
@@ -315,7 +317,7 @@ export function FloatingTeacherDock() {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Plus className="h-4 w-4" />
-                  Add Team (Max 6)
+                  {t("Add Team (Max 6)", "添加小组（最多 6 个）")}
                 </button>
                 <button
                   type="button"
@@ -326,7 +328,7 @@ export function FloatingTeacherDock() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Reset All Scores
+                  {t("Reset All Scores", "全部分数清零")}
                 </button>
               </div>
             </div>
@@ -338,17 +340,17 @@ export function FloatingTeacherDock() {
               <div className="flex flex-col items-center gap-3 rounded-2xl border border-slate-700 bg-slate-950/90 px-5 py-4 text-center sm:flex-row sm:justify-between sm:text-left">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
-                    Selected Student
+                    {t("Selected Student", "被抽中的学生")}
                   </p>
                   <p
                     className={`mt-1 text-3xl font-black tracking-tight text-white sm:text-4xl ${
                       isSpinning ? "animate-slot-bounce text-amber-300" : ""
                     }`}
                   >
-                    {displayedName}
+                    {displayedName ?? t("Ready to spin!", "准备抽人！")}
                   </p>
                   <p className="mt-1 text-xs text-slate-400">
-                    {remainingPool.length} of {roster.names.length} left this round
+                    {t(`${remainingPool.length} of ${roster.names.length} left this round`, `本轮剩余 ${remainingPool.length} / ${roster.names.length} 人`)}
                   </p>
                 </div>
 
@@ -360,19 +362,19 @@ export function FloatingTeacherDock() {
                     className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-black text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-300 disabled:opacity-60"
                   >
                     <Shuffle className="h-4 w-4" />
-                    {isSpinning ? "Spinning..." : "Spin Picker"}
+                    {isSpinning ? t("Spinning...", "抽取中...") : t("Spin Picker", "开始抽人")}
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       playClick(soundMuted);
                       resetPickedNames();
-                      setDisplayedName("Round reset!");
+                      setDisplayedName(t("Round reset!", "本轮已重置！"));
                     }}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-3 text-xs font-bold text-slate-200 hover:bg-slate-700"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    Reset Round
+                    {t("Reset Round", "重置本轮")}
                   </button>
                 </div>
               </div>
@@ -385,7 +387,7 @@ export function FloatingTeacherDock() {
                     onChange={(e) => setNoRepeat(e.target.checked)}
                     className="h-4 w-4 rounded border-slate-600 bg-slate-800 text-amber-400"
                   />
-                  No repeats this round
+                  {t("No repeats this round", "本轮不重复")}
                 </label>
 
                 <button
@@ -394,21 +396,21 @@ export function FloatingTeacherDock() {
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-semibold text-emerald-300 hover:bg-slate-700"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  {rosterOpen ? "Hide Roster" : "Edit Local Roster (Zero-PII)"}
+                  {rosterOpen ? t("Hide Roster", "隐藏名单") : t("Edit Local Roster (Zero-PII)", "编辑本地名单（零隐私）")}
                 </button>
               </div>
 
               {rosterOpen ? (
                 <div className="rounded-xl border border-slate-700 bg-slate-950 p-3.5">
                   <p className="mb-2 text-xs text-slate-300">
-                    Enter <strong>First Name + Last Initial</strong> only (e.g., <code className="rounded bg-slate-800 px-1 py-0.5 text-amber-200">Leo M.</code>), one per line or comma-separated. Stored locally only.
+                    {lang === "zh" ? (<>只需输入<strong>名字 + 姓氏首字母</strong>（例如 <code className="rounded bg-slate-800 px-1 py-0.5 text-amber-200">Leo M.</code>），每行一个或用逗号分隔。仅保存在本地。</>) : (<>Enter <strong>First Name + Last Initial</strong> only (e.g., <code className="rounded bg-slate-800 px-1 py-0.5 text-amber-200">Leo M.</code>), one per line or comma-separated. Stored locally only.</>)}
                   </p>
                   <textarea
                     rows={3}
                     aria-label="Local Zero-PII classroom roster"
                     value={rosterDraft}
                     onChange={(e) => setRosterDraft(e.target.value)}
-                    placeholder="First Name + Last Initial (e.g., Leo M.)"
+                    placeholder={t("First Name + Last Initial (e.g., Leo M.)", "名字 + 姓氏首字母（例如 Leo M.）")}
                     className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400"
                   />
 
@@ -419,10 +421,10 @@ export function FloatingTeacherDock() {
                     >
                       <p className="flex items-center gap-1.5 font-bold text-rose-200">
                         <ShieldAlert className="h-4 w-4 text-rose-300" />
-                        Save blocked to protect student privacy (Zero-PII Guard)
+                        {t("Save blocked to protect student privacy (Zero-PII Guard)", "为保护学生隐私，已拦截保存（零隐私守卫）")}
                       </p>
                       <p className="mt-1 text-rose-200/90">
-                        Please use First Name + Last Initial only (like <strong>Leo M.</strong>). Remove emails, phone numbers, or 6+ digit IDs:
+                        {lang === "zh" ? (<>请只使用“名字 + 姓氏首字母”（如 <strong>Leo M.</strong>），并删除邮箱、电话或 6 位以上数字编号：</>) : (<>Please use First Name + Last Initial only (like <strong>Leo M.</strong>). Remove emails, phone numbers, or 6+ digit IDs:</>)}
                       </p>
                       <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
                         {piiViolations.slice(0, 4).map((violation, idx) => (
@@ -446,7 +448,7 @@ export function FloatingTeacherDock() {
                       onClick={handleSaveRoster}
                       className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500"
                     >
-                      Save Safe Roster
+                      {t("Save Safe Roster", "保存安全名单")}
                     </button>
                   </div>
                 </div>
@@ -461,10 +463,10 @@ export function FloatingTeacherDock() {
                 <div className="text-center sm:text-left">
                   <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-300">
                     {timerFinished
-                      ? "Time's Up!"
+                      ? t("Time's Up!", "时间到！")
                       : timerRunning
-                        ? "Countdown Running"
-                        : "Ready"}
+                        ? t("Countdown Running", "倒计时进行中")
+                        : t("Ready", "准备就绪")}
                   </p>
                   <p
                     className={`mt-0.5 font-mono text-5xl font-black tabular-nums ${
@@ -497,12 +499,12 @@ export function FloatingTeacherDock() {
                     {timerRunning ? (
                       <>
                         <Pause className="h-4 w-4" />
-                        Pause
+                        {t("Pause", "暂停")}
                       </>
                     ) : (
                       <>
                         <Play className="h-4 w-4 fill-white" />
-                        Start
+                        {t("Start", "开始")}
                       </>
                     )}
                   </button>
@@ -512,7 +514,7 @@ export function FloatingTeacherDock() {
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-xs font-bold text-slate-200 hover:bg-slate-700"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    Reset
+                    {t("Reset", "重置")}
                   </button>
                 </div>
               </div>
@@ -527,7 +529,7 @@ export function FloatingTeacherDock() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-slate-400">Presets:</span>
+                <span className="text-xs font-semibold text-slate-400">{t("Presets:", "预设：")}</span>
                 {TIMER_PRESETS.map((preset) => (
                   <button
                     key={preset.label}
@@ -585,7 +587,7 @@ export function FloatingTeacherDock() {
             }`}
           >
             <Users className="h-4 w-4" />
-            <span className="hidden sm:inline">Teams</span>
+            <span className="hidden sm:inline">{t("Teams", "小组")}</span>
           </button>
 
           <button
@@ -598,7 +600,7 @@ export function FloatingTeacherDock() {
             }`}
           >
             <Shuffle className="h-4 w-4" />
-            <span className="hidden sm:inline">Picker</span>
+            <span className="hidden sm:inline">{t("Picker", "抽人")}</span>
           </button>
 
           <button
@@ -614,15 +616,15 @@ export function FloatingTeacherDock() {
           >
             <Clock className="h-4 w-4" />
             <span className="font-mono tabular-nums">
-              {timerRunning || timerFinished ? formatClock(secondsLeft) : "Timer"}
+              {timerRunning || timerFinished ? formatClock(secondsLeft) : t("Timer", "计时")}
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => toggleSoundMuted()}
-            aria-label={soundMuted ? "Unmute sound effects" : "Mute sound effects"}
-            title={soundMuted ? "Unmute sound effects" : "Mute sound effects"}
+            aria-label={soundMuted ? t("Unmute sound effects", "取消静音") : t("Mute sound effects", "静音")}
+            title={soundMuted ? t("Unmute sound effects", "取消静音") : t("Mute sound effects", "静音")}
             className={`inline-flex h-9 w-9 items-center justify-center rounded-xl transition ${
               soundMuted
                 ? "bg-rose-600/80 text-white hover:bg-rose-500"

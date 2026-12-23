@@ -31,6 +31,239 @@
   background-size: 200% 100%;
 }
 
+.classroom-floor {
+  background-color: #faf7f2;
+  background-image:
+    linear-gradient(to right, rgba(214, 206, 194, 0.28) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(214, 206, 194, 0.28) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.desk-surface {
+  background: linear-gradient(180deg, #fffdf9 0%, #f5ece0 100%);
+  box-shadow:
+    0 4px 0 0 #d6c7b4,
+    0 8px 18px -6px rgba(30, 41, 59, 0.16);
+}
+
+.desk-surface:hover {
+  box-shadow:
+    0 5px 0 0 #c9b69f,
+    0 12px 24px -6px rgba(79, 70, 229, 0.22);
+}
+
+@keyframes float-star-up {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -8px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -44px) scale(0.95);
+  }
+}
+
+.animate-float-star {
+  animation: float-star-up 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Architectural Classroom SVG Scene */
+.scene-svg {
+  overflow: visible;
+  user-select: none;
+}
+
+.scene-svg text {
+  font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+}
+
+.scene-svg .lbl {
+  font-size: 13px;
+  fill: #2f2f2e;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.scene-svg .plate {
+  font-size: 11px;
+  fill: #555553;
+  font-weight: 600;
+}
+
+.scene-svg .zone-lbl {
+  font-size: 11px;
+  fill: #9b9b97;
+  letter-spacing: 1.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.scene-svg .seatno {
+  font-size: 9px;
+  fill: #a8a8a4;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.scene-svg .wall-board[data-clickable="true"] {
+  cursor: pointer;
+}
+
+.scene-svg .wall-board[data-clickable="true"]:hover rect:nth-child(2) {
+  stroke: #94a3b8;
+}
+
+.scene-svg .seat {
+  cursor: pointer;
+  outline: none;
+}
+
+.scene-svg .seat .hit {
+  fill: transparent;
+  transition: fill 0.16s ease, stroke 0.16s ease;
+}
+
+.scene-svg .seat:hover .hit {
+  fill: rgba(79, 70, 229, 0.06);
+}
+
+.scene-svg .seat .stu-in {
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.scene-svg .seat .face {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.scene-svg .seat .head {
+  transition: transform 0.24s cubic-bezier(0.3, 1.4, 0.6, 1);
+}
+
+.scene-svg .seat .arm {
+  opacity: 0;
+  transform: translateY(16px) scaleY(0.3);
+  transform-origin: 14px 16px;
+  transition: opacity 0.2s ease, transform 0.32s cubic-bezier(0.3, 1.4, 0.6, 1);
+}
+
+.scene-svg .seat:hover .face,
+.scene-svg .seat.turn .face {
+  opacity: 1;
+}
+
+.scene-svg .seat:hover .head,
+.scene-svg .seat.turn .head {
+  transform: translateY(-3px);
+}
+
+.scene-svg .seat.hand .arm {
+  opacity: 1;
+  transform: none;
+}
+
+.scene-svg .seat.empty .add {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.scene-svg .seat.empty:hover .add,
+.scene-svg .seat.empty.show-add .add {
+  opacity: 1;
+}
+
+.scene-svg .seat.picked .hit {
+  fill: rgba(79, 70, 229, 0.11);
+  stroke: #4f46e5;
+  stroke-width: 2;
+}
+
+.scene-svg .seat.swap-from .hit {
+  fill: rgba(245, 158, 11, 0.14);
+  stroke: #f59e0b;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.scene-svg .seat.drop-on .hit {
+  fill: rgba(79, 70, 229, 0.14);
+  stroke: #4f46e5;
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+
+.scene-svg .seat.dragging {
+  opacity: 0.35;
+}
+
+.scene-stage.picking .scene-svg .seat:not(.picked) {
+  opacity: 0.36;
+  transition: opacity 0.22s ease;
+}
+
+.scene-stage.picking .scene-svg .seat.picked .hit {
+  fill: rgba(245, 158, 11, 0.18);
+  stroke: #f59e0b;
+  stroke-width: 2.5;
+}
+
+.scene-svg .teacher {
+  cursor: pointer;
+}
+
+.scene-svg .teacher .t-arm {
+  opacity: 0;
+  transform: rotate(38deg);
+  transform-origin: 30px 44px;
+  transition: opacity 0.22s ease, transform 0.42s cubic-bezier(0.3, 1.4, 0.6, 1);
+}
+
+.scene-svg .teacher.point .t-arm {
+  opacity: 1;
+  transform: none;
+}
+
+.scene-svg .teacher .t-head {
+  transition: transform 0.28s ease;
+}
+
+.scene-svg .teacher:hover .t-head {
+  transform: translateY(-3px);
+}
+
+.scene-svg .float-pt {
+  font-weight: 800;
+  font-size: 17px;
+  animation: sceneFloatUp 1.15s ease-out forwards;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+}
+
+@keyframes sceneFloatUp {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-42px);
+    opacity: 0;
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;
