@@ -19,7 +19,12 @@ import { z } from "zod";
 import { TEAM_COLORS, type Team, type TeamColor } from "../schemas/appSchema";
 import { useClassSparkStore } from "../store/useClassSparkStore";
 import { useT } from "../i18n/useT";
-import { validateRosterLines, type PiiViolation } from "../utils/piiGuard";
+import {
+  anonymizeRosterDraft,
+  generateAnonymousNicknames,
+  validateRosterLines,
+  type PiiViolation,
+} from "../utils/piiGuard";
 import {
   playClick,
   playSpinTick,
@@ -176,6 +181,21 @@ export function FloatingTeacherDock() {
       t(`Saved ${result.names.length} Zero-PII display ${result.names.length === 1 ? "name" : "names"} locally.`, `已在本地保存 ${result.names.length} 个零隐私显示名。`),
     );
     window.setTimeout(() => setRosterSavedNotice(null), 2500);
+  };
+
+  const handleInsertAnonymousRoster = () => {
+    const aliases = generateAnonymousNicknames(8);
+    setRosterDraft(aliases.join("\n"));
+    setPiiViolations([]);
+    playClick(soundMuted);
+  };
+
+  const handleAutoAnonymizeRoster = () => {
+    const cleaned = anonymizeRosterDraft(rosterDraft);
+    setRosterDraft(cleaned);
+    const recheck = validateRosterLines(cleaned);
+    setPiiViolations(recheck.ok ? [] : recheck.violations);
+    playClick(soundMuted);
   };
 
   const selectPreset = (seconds: number) => {
@@ -402,15 +422,24 @@ export function FloatingTeacherDock() {
 
               {rosterOpen ? (
                 <div className="rounded-xl border border-slate-700 bg-slate-950 p-3.5">
-                  <p className="mb-2 text-xs text-slate-300">
-                    {lang === "zh" ? (<>只需输入<strong>名字 + 姓氏首字母</strong>（例如 <code className="rounded bg-slate-800 px-1 py-0.5 text-amber-200">Leo M.</code>），每行一个或用逗号分隔。仅保存在本地。</>) : (<>Enter <strong>First Name + Last Initial</strong> only (e.g., <code className="rounded bg-slate-800 px-1 py-0.5 text-amber-200">Leo M.</code>), one per line or comma-separated. Stored locally only.</>)}
-                  </p>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-slate-300">
+                      {lang === "zh" ? (<>只需输入<strong>名 + 姓首字母</strong>（如 <code className="rounded bg-slate-800 px-1 py-0.5 text-amber-200">Alex M.</code>）或匿名昵称（如 <code className="rounded bg-slate-800 px-1 py-0.5 text-emerald-200">Blue Panda</code>）。仅保存在本地。</>) : (<>Enter <strong>First Name + Last Initial</strong> (e.g., <code className="rounded bg-slate-800 px-1 py-0.5 text-amber-200">Alex M.</code>) or anonymous nicknames (e.g., <code className="rounded bg-slate-800 px-1 py-0.5 text-emerald-200">Blue Panda</code>). Stored locally only.</>)}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleInsertAnonymousRoster}
+                      className="rounded-lg border border-emerald-500/40 bg-emerald-950/60 px-2.5 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-900/70"
+                    >
+                      {t("Insert Anonymous Nicknames", "填入匿名昵称")}
+                    </button>
+                  </div>
                   <textarea
                     rows={3}
                     aria-label="Local Zero-PII classroom roster"
                     value={rosterDraft}
                     onChange={(e) => setRosterDraft(e.target.value)}
-                    placeholder={t("First Name + Last Initial (e.g., Leo M.)", "名字 + 姓氏首字母（例如 Leo M.）")}
+                    placeholder={t("First Name + Last Initial (e.g., Alex M.) or Blue Panda", "名 + 姓首字母（如 Alex M.）或 Blue Panda")}
                     className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400"
                   />
 
@@ -419,12 +448,21 @@ export function FloatingTeacherDock() {
                       className="mt-2.5 rounded-xl border border-rose-400/60 bg-rose-950/70 p-3 text-xs text-rose-100"
                       role="alert"
                     >
-                      <p className="flex items-center gap-1.5 font-bold text-rose-200">
-                        <ShieldAlert className="h-4 w-4 text-rose-300" />
-                        {t("Save blocked to protect student privacy (Zero-PII Guard)", "为保护学生隐私，已拦截保存（零隐私守卫）")}
-                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="flex items-center gap-1.5 font-bold text-rose-200">
+                          <ShieldAlert className="h-4 w-4 text-rose-300" />
+                          {t("Save blocked to protect student privacy (Zero-PII Guard)", "为保护学生隐私，已拦截保存（零隐私守卫）")}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={handleAutoAnonymizeRoster}
+                          className="rounded-lg bg-rose-500/40 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-500/60"
+                        >
+                          {t("Auto-Convert to Initials", "一键脱敏为首字母缩写")}
+                        </button>
+                      </div>
                       <p className="mt-1 text-rose-200/90">
-                        {lang === "zh" ? (<>请只使用“名字 + 姓氏首字母”（如 <strong>Leo M.</strong>），并删除邮箱、电话或 6 位以上数字编号：</>) : (<>Please use First Name + Last Initial only (like <strong>Leo M.</strong>). Remove emails, phone numbers, or 6+ digit IDs:</>)}
+                        {lang === "zh" ? (<>请只使用“名 + 姓首字母”（如 <strong>Alex M.</strong>）或匿名昵称，并删除全名、邮箱、电话或 6 位以上数字编号：</>) : (<>Please use First Name + Last Initial (like <strong>Alex M.</strong>) or anonymous nicknames. Remove full names, emails, phone numbers, DOBs, or 6+ digit IDs:</>)}
                       </p>
                       <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
                         {piiViolations.slice(0, 4).map((violation, idx) => (

@@ -17,6 +17,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Navbar } from "../components/Navbar";
 import { PrincipalLetterModal } from "../components/PrincipalLetterModal";
+import { GoogleLogoSvg } from "../components/TeacherSignInModal";
 import { useT } from "../i18n/useT";
 
 const SAMPLE_POINTS = [100, 200, 300, 400] as const;
@@ -63,7 +64,17 @@ export function LandingPage() {
                 )}
               </p>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <Link
+                  to="/launch"
+                  className="inline-flex items-center justify-center gap-2.5 rounded-2xl border-2 border-slate-900 bg-white px-6 py-4 text-base font-extrabold text-slate-900 shadow-lg shadow-slate-900/10 transition hover:-translate-y-0.5 hover:bg-slate-50"
+                >
+                  <GoogleLogoSvg className="h-5 w-5 shrink-0" />
+                  {t(
+                    "Sign in with Google · 3-Min Launch",
+                    "Google 一键登录 · 3 分钟开课",
+                  )}
+                </Link>
                 <Link
                   to="/app"
                   className="inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-6 py-4 text-base font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:-translate-y-0.5 hover:bg-indigo-500"
@@ -71,16 +82,16 @@ export function LandingPage() {
                   {t("Try Instant Demo (No Login)", "立即试玩 Demo（无需登录）")}
                   <ArrowRight className="h-5 w-5" />
                 </Link>
-                <Link
-                  to="/play/demo-ecosystems"
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-6 py-4 text-base font-bold text-slate-800 shadow-sm transition hover:border-indigo-300 hover:text-indigo-700"
-                >
-                  <Monitor className="h-5 w-5 text-indigo-600" />
-                  {t("Play Live 5th Grade Board", "试玩 5 年级科学棋盘")}
-                </Link>
               </div>
 
               <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+                <Link
+                  to="/play/demo-ecosystems"
+                  className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-700 hover:text-indigo-700 hover:underline"
+                >
+                  <Monitor className="h-4 w-4 text-indigo-600" />
+                  {t("Play Live 5th Grade Board", "试玩 5 年级科学棋盘")}
+                </Link>
                 <Link
                   to="/classroom"
                   className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-700 hover:underline"

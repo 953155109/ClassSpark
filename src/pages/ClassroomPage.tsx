@@ -42,7 +42,12 @@ import { TEAM_COLORS } from "../schemas/appSchema";
 import type { Student } from "../schemas/classroomSchema";
 import { useClassroomStore } from "../store/useClassroomStore";
 import { useClassSparkStore } from "../store/useClassSparkStore";
-import { validateRosterLines, type PiiViolation } from "../utils/piiGuard";
+import {
+  anonymizeRosterDraft,
+  generateAnonymousNicknames,
+  validateRosterLines,
+  type PiiViolation,
+} from "../utils/piiGuard";
 import {
   playClick,
   playCorrect,
@@ -382,6 +387,22 @@ export function ClassroomPage() {
         `已添加 ${result.names.length} 名零隐私学生。`,
       ),
     );
+  };
+
+  const handleInsertAnonymousNicknames = () => {
+    const existing = activeClass.students.map((s) => s.name);
+    const aliases = generateAnonymousNicknames(6, existing);
+    setRosterDraft(aliases.join("\n"));
+    setPiiViolations([]);
+    playClick(soundMuted);
+  };
+
+  const handleAutoAnonymizeDraft = () => {
+    const cleaned = anonymizeRosterDraft(rosterDraft);
+    setRosterDraft(cleaned);
+    const recheck = validateRosterLines(cleaned);
+    setPiiViolations(recheck.ok ? [] : recheck.violations);
+    playClick(soundMuted);
   };
 
   const handleCreateClass = (event: React.FormEvent<HTMLFormElement>) => {
@@ -1139,23 +1160,41 @@ export function ClassroomPage() {
             </div>
             <p className="mt-2 text-xs leading-relaxed text-slate-600">
               {t(
-                "Enter First Name + Last Initial only (e.g., Leo M., Maya R.), one per line or comma-separated. Stored locally inside this browser.",
-                "请只输入“名字 + 姓氏首字母”（例如 Leo M., Maya R.），每行一个或用逗号分隔。仅保存在当前浏览器本地。",
+                "Enter First Name + Last Initial (e.g., Alex M., Maya R.) or anonymous nicknames (e.g., Blue Panda). Full names, emails, phones, DOBs, and 6+ digit IDs are blocked automatically. Stored locally inside this browser.",
+                "请只输入“名 + 姓首字母”（如 Alex M., Maya R.）或匿名昵称（如 Blue Panda）。系统会自动拦截全名、邮箱、电话、生日和 6 位以上编号，数据仅保存在当前浏览器本地。",
               )}
             </p>
+            <div className="mt-2.5 flex justify-end">
+              <button
+                type="button"
+                onClick={handleInsertAnonymousNicknames}
+                className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100"
+              >
+                {t("Insert 6 Anonymous Nicknames", "填入 6 个匿名昵称")}
+              </button>
+            </div>
             <textarea
               rows={5}
               value={rosterDraft}
               onChange={(e) => setRosterDraft(e.target.value)}
-              placeholder={"Leo M.\nMaya R.\nNoah K."}
-              className="mt-3 w-full rounded-2xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500"
+              placeholder={"Alex M.\nMaya R.\nBlue Panda"}
+              className="mt-2 w-full rounded-2xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500"
             />
             {piiViolations.length > 0 ? (
               <div role="alert" className="mt-3 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
-                <p className="flex items-center gap-1.5 font-bold">
-                  <ShieldAlert className="h-4 w-4 text-rose-600" />
-                  {t("Save blocked to protect student privacy", "为保护学生隐私，已拦截保存")}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 font-bold">
+                    <ShieldAlert className="h-4 w-4 text-rose-600" />
+                    {t("Save blocked to protect student privacy", "为保护学生隐私，已拦截保存")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleAutoAnonymizeDraft}
+                    className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-500"
+                  >
+                    {t("Auto-Convert to Initials (Alex M.)", "一键脱敏为首字母缩写")}
+                  </button>
+                </div>
                 <ul className="mt-1 list-disc space-y-0.5 pl-5">
                   {piiViolations.slice(0, 4).map((v, idx) => (
                     <li key={`${v.line}-${idx}`}>

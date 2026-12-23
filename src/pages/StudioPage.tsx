@@ -45,6 +45,7 @@ import {
 } from "../schemas/deckSchema";
 import { useClassSparkStore } from "../store/useClassSparkStore";
 import { generateByokDeck, generateDemoDeck } from "../utils/aiGenerator";
+import { detectPromptPii, scrubPromptPii } from "../utils/piiGuard";
 
 const StudioTabSchema = z.enum(["library", "templates"]);
 type StudioTab = z.infer<typeof StudioTabSchema>;
@@ -52,6 +53,7 @@ type StudioTab = z.infer<typeof StudioTabSchema>;
 interface GenerationError {
   message: string;
   details?: string;
+  isPiiBlock?: boolean;
 }
 
 export function StudioPage() {
@@ -143,6 +145,20 @@ export function StudioPage() {
 
     setGenError(null);
     setStatusBanner(null);
+
+    const piiIssues = detectPromptPii(topicOrPassage);
+    if (piiIssues.length > 0) {
+      setGenError({
+        message: t(
+          "Blocked before generating: lesson text contains potential student PII.",
+          "已拦截生成：课文内容包含疑似学生隐私信息。",
+        ),
+        details: piiIssues.join(" "),
+        isPiiBlock: true,
+      });
+      return;
+    }
+
     setIsGenerating(true);
     setGenStepIndex(0);
     setGenStepLabel(t("Initializing ClassSpark generator...", "正在初始化 ClassSpark 生成器..."));
@@ -494,6 +510,19 @@ export function StudioPage() {
                   <p className="mt-1 text-xs text-rose-800">{genError.details}</p>
                 ) : null}
                 <div className="mt-3 flex flex-wrap gap-2">
+                  {genError.isPiiBlock ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTopicOrPassage(scrubPromptPii(topicOrPassage));
+                        setGenError(null);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      {t("Scrub PII & Retry", "自动脱敏并重试")}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => void handleGenerate()}

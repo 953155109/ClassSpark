@@ -4,13 +4,17 @@ import {
   BookmarkPlus,
   Check,
   History,
+  Laptop,
   Maximize2,
   Minimize2,
+  Monitor,
+  QrCode,
   RotateCcw,
   Star,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { EphemeralRoomModal } from "../components/EphemeralRoomModal";
 import { FloatingTeacherDock } from "../components/FloatingTeacherDock";
 import { LanguageSwitch } from "../components/LanguageSwitch";
 import { QuestionModal } from "../components/QuestionModal";
@@ -26,7 +30,16 @@ import {
   getEngineLabel,
   type JeopardyTile,
 } from "../schemas/deckSchema";
+import { DisplayModeSchema } from "../schemas/authSchema";
+import {
+  createEphemeralRoom,
+  destroyEphemeralRoom,
+  loadEphemeralRoom,
+  saveEphemeralRoom,
+  type EphemeralRoom,
+} from "../schemas/ephemeralRoomSchema";
 import { useClassSparkStore } from "../store/useClassSparkStore";
+import { useTeacherAuthStore } from "../store/useTeacherAuthStore";
 import { playClick } from "../utils/soundEngine";
 
 const CATEGORY_COLORS = [
@@ -43,7 +56,23 @@ interface ActiveTileSelection {
 
 export function PlayPage() {
   const { deckId } = useParams<{ deckId: string }>();
+  const [searchParams] = useSearchParams();
   const { t, lang } = useT();
+
+  const displayMode = useTeacherAuthStore((state) => state.displayMode);
+  const setDisplayMode = useTeacherAuthStore((state) => state.setDisplayMode);
+  const isCompact = displayMode === "chromebook_13";
+
+  const modeParam = searchParams.get("mode");
+  useEffect(() => {
+    if (modeParam === null) {
+      return;
+    }
+    const parsed = DisplayModeSchema.safeParse(modeParam);
+    if (parsed.success) {
+      setDisplayMode(parsed.data);
+    }
+  }, [modeParam, setDisplayMode]);
 
   const decks = useClassSparkStore((state) => state.decks);
   const teams = useClassSparkStore((state) => state.teams);
@@ -60,6 +89,10 @@ export function PlayPage() {
   const [selectedTile, setSelectedTile] = useState<ActiveTileSelection | null>(null);
   const [previewAnsweredIds, setPreviewAnsweredIds] = useState<string[]>([]);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [roomModalOpen, setRoomModalOpen] = useState(false);
+  const [ephemeralRoom, setEphemeralRoom] = useState<EphemeralRoom | null>(() =>
+    deckId !== undefined ? loadEphemeralRoom(deckId) : null,
+  );
 
   const savedDeck = decks.find((item) => item.id === deckId) ?? null;
   const deck =
@@ -69,7 +102,27 @@ export function PlayPage() {
   useEffect(() => {
     setSelectedTile(null);
     setPreviewAnsweredIds([]);
+    setEphemeralRoom(deckId !== undefined ? loadEphemeralRoom(deckId) : null);
   }, [deckId]);
+
+  const handleCreateRoom = useCallback(() => {
+    if (deck === null) {
+      return;
+    }
+    const created = createEphemeralRoom(deck.id);
+    saveEphemeralRoom(created);
+    setEphemeralRoom(created);
+  }, [deck]);
+
+  const handleUpdateRoom = useCallback((next: EphemeralRoom) => {
+    saveEphemeralRoom(next);
+    setEphemeralRoom(next);
+  }, []);
+
+  const handleDestroyRoom = useCallback(() => {
+    destroyEphemeralRoom();
+    setEphemeralRoom(null);
+  }, []);
 
   useEffect(() => {
     if (deck !== null && isSavedDeck) {
@@ -196,7 +249,11 @@ export function PlayPage() {
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-slate-950 text-white">
       {/* Shared Whiteboard Top Bar */}
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950 px-4 py-2.5 sm:px-6">
+      <header
+        className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950 ${
+          isCompact ? "px-3 py-1.5" : "px-4 py-2.5 sm:px-6"
+        }`}
+      >
         <div className="flex min-w-0 items-center gap-3">
           <Link
             to="/app"
@@ -234,6 +291,48 @@ export function PlayPage() {
 
         <div className="flex shrink-0 items-center gap-2">
           <LanguageSwitch tone="dark" />
+          <button
+            type="button"
+            onClick={() => {
+              playClick(soundMuted);
+              setDisplayMode(isCompact ? "whiteboard_16_9" : "chromebook_13");
+            }}
+            title={
+              isCompact
+                ? t("Switch to 16:9 Whiteboard Mode", "切换为 16:9 白板大屏模式")
+                : t("Switch to 13\" Chromebook Mode", "切换为 13 寸 Chromebook 紧凑模式")
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-2 text-xs font-bold text-slate-200 transition hover:border-indigo-400/60 hover:bg-slate-800 hover:text-white"
+          >
+            {isCompact ? (
+              <>
+                <Laptop className="h-4 w-4 text-emerald-400" />
+                <span className="hidden md:inline">13&quot; Chromebook</span>
+              </>
+            ) : (
+              <>
+                <Monitor className="h-4 w-4 text-indigo-400" />
+                <span className="hidden md:inline">16:9 Board</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              playClick(soundMuted);
+              setRoomModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-emerald-200 transition hover:border-emerald-400/60 hover:bg-slate-800 hover:text-white"
+          >
+            <QrCode className="h-4 w-4 text-emerald-400" />
+            <span className="hidden sm:inline">{t("Quick Join", "扫码加入")}</span>
+            {ephemeralRoom !== null ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                {ephemeralRoom.participants.length}
+              </span>
+            ) : null}
+          </button>
           {!isSavedDeck ? (
             <button
               type="button"
@@ -300,9 +399,19 @@ export function PlayPage() {
       ) : null}
 
       {/* Engine Stage */}
-      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-2 pt-3 sm:px-6 sm:pt-4">
+      <main
+        className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${
+          isCompact
+            ? "px-3 pb-1 pt-2"
+            : "px-3 pb-2 pt-3 sm:px-6 sm:pt-4"
+        }`}
+      >
         {deck.engineType === "jeopardy_battle" ? (
-          <div className="flex min-h-0 flex-1 flex-col pb-20 sm:pb-24">
+          <div
+            className={`mx-auto flex min-h-0 w-full flex-1 flex-col ${
+              isCompact ? "pb-16" : "max-w-[1600px] pb-20 sm:pb-24"
+            }`}
+          >
             {allComplete ? (
               <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-950/70 px-5 py-2.5 text-sm font-bold text-emerald-100">
                 <span>
@@ -325,15 +434,25 @@ export function PlayPage() {
               </div>
             ) : null}
 
-            <div className="grid min-h-0 flex-1 grid-cols-4 grid-rows-[auto_repeat(4,minmax(0,1fr))] gap-2.5 sm:gap-3.5">
+            <div
+              className={`grid min-h-0 flex-1 grid-cols-4 grid-rows-[auto_repeat(4,minmax(0,1fr))] ${
+                isCompact ? "gap-2" : "gap-2.5 sm:gap-3.5"
+              }`}
+            >
               {deck.categories.map((category, idx) => (
                 <div
                   key={category.id}
-                  className={`flex items-center justify-center rounded-2xl border bg-gradient-to-b px-2 py-3 text-center shadow-lg sm:px-4 sm:py-4 ${
-                    CATEGORY_COLORS[idx] ?? CATEGORY_COLORS[0]
-                  }`}
+                  className={`flex items-center justify-center rounded-2xl border bg-gradient-to-b text-center shadow-lg ${
+                    isCompact ? "px-2 py-2" : "px-2 py-3 sm:px-4 sm:py-4"
+                  } ${CATEGORY_COLORS[idx] ?? CATEGORY_COLORS[0]}`}
                 >
-                  <span className="line-clamp-2 text-xs font-black uppercase tracking-wide text-white sm:text-base lg:text-xl">
+                  <span
+                    className={`line-clamp-2 font-black uppercase tracking-wide text-white ${
+                      isCompact
+                        ? "text-xs sm:text-sm lg:text-base"
+                        : "text-xs sm:text-base lg:text-xl"
+                    }`}
+                  >
                     {category.name}
                   </span>
                 </div>
@@ -373,7 +492,13 @@ export function PlayPage() {
                           </span>
                         </div>
                       ) : (
-                        <span className="text-3xl font-black tracking-tight tabular-nums sm:text-5xl lg:text-6xl">
+                        <span
+                          className={`font-black tracking-tight tabular-nums ${
+                            isCompact
+                              ? "text-2xl sm:text-4xl lg:text-[2.75rem]"
+                              : "text-3xl sm:text-5xl lg:text-6xl"
+                          }`}
+                        >
                           ${tile.points}
                         </span>
                       )}
@@ -448,8 +573,19 @@ export function PlayPage() {
         />
       ) : null}
 
-      {/* Persistent Collapsible Floating Teacher Dock across ALL 5 engines */}
+      {/* Persistent Collapsible Floating Teacher Dock across ALL 6 engines */}
       <FloatingTeacherDock />
+
+      <EphemeralRoomModal
+        isOpen={roomModalOpen}
+        room={ephemeralRoom}
+        deckTitle={deck.title}
+        soundMuted={soundMuted}
+        onCreateRoom={handleCreateRoom}
+        onUpdateRoom={handleUpdateRoom}
+        onDestroyRoom={handleDestroyRoom}
+        onClose={() => setRoomModalOpen(false)}
+      />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getAll93Templates } from "../data/templateCatalog93";
 import { getLang, pick } from "../i18n/useT";
 import type { ByokConfig } from "../schemas/appSchema";
+import { detectPromptPii } from "./piiGuard";
 import {
   InteractiveDeckSchema,
   type EngineType,
@@ -631,6 +632,18 @@ export async function generateByokDeck(
         "Provide at least 3 characters so the model knows what lesson content to turn into a game.",
         "请至少输入 3 个字符，让模型知道要把什么课程内容做成游戏。",
       ),
+    };
+  }
+
+  const piiIssues = detectPromptPii(input.topicOrPassage);
+  if (piiIssues.length > 0) {
+    return {
+      ok: false,
+      error: pick(
+        "Blocked before sending to AI: lesson text contains student PII.",
+        "已拦截 AI 请求：课文内容包含疑似学生隐私信息。",
+      ),
+      details: piiIssues.join(" "),
     };
   }
 
