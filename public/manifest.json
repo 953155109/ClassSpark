@@ -1,0 +1,17 @@
+{
+  "name": "ClassSpark — AI Live Whiteboard Games",
+  "short_name": "ClassSpark",
+  "description": "Turn any Grade 3-8 lesson or CCSS/NGSS standard into a live classroom whiteboard game with zero student logins.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#4F46E5",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
