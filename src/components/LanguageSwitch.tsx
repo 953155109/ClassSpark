@@ -3,11 +3,21 @@ import { useLangStore } from "../i18n/useT";
 
 interface LanguageSwitchProps {
   tone?: "light" | "dark";
+  /** Hidden in top navbars by default so US K-12 teachers see a native English UI. */
+  forceVisible?: boolean;
 }
 
-export function LanguageSwitch({ tone = "light" }: LanguageSwitchProps) {
+export function LanguageSwitch({
+  tone = "light",
+  forceVisible = false,
+}: LanguageSwitchProps) {
   const lang = useLangStore((state) => state.lang);
   const setLang = useLangStore((state) => state.setLang);
+
+  if (!forceVisible) {
+    return null;
+  }
+
   const isDark = tone === "dark";
 
   const buttonClass = (active: boolean): string =>

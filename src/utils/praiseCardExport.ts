@@ -26,7 +26,7 @@ export interface PraiseLanguageMeta {
   locale: string;
 }
 
-export const PRAISE_LANGUAGES: readonly PraiseLanguageMeta[] = [
+export const PRAISE_LANGUAGES: readonly [PraiseLanguageMeta, ...PraiseLanguageMeta[]] = [
   {
     code: "en",
     label: "English",
@@ -86,7 +86,7 @@ export interface PraisePreset {
   copy: Readonly<Record<PraiseLang, PraiseLocalizedCopy>>;
 }
 
-export const PRAISE_PRESETS: readonly PraisePreset[] = [
+export const PRAISE_PRESETS: readonly [PraisePreset, ...PraisePreset[]] = [
   {
     id: "teamwork",
     emoji: "🤝",
@@ -221,11 +221,11 @@ export interface PraiseCardParams {
 }
 
 export function getPraiseLangMeta(lang: PraiseLang): PraiseLanguageMeta {
-  return PRAISE_LANGUAGES.find((item) => item.code === lang) ?? PRAISE_LANGUAGES[0]!;
+  return PRAISE_LANGUAGES.find((item) => item.code === lang) ?? PRAISE_LANGUAGES[0];
 }
 
 export function getPraisePreset(presetId: PraisePresetId): PraisePreset {
-  return PRAISE_PRESETS.find((item) => item.id === presetId) ?? PRAISE_PRESETS[0]!;
+  return PRAISE_PRESETS.find((item) => item.id === presetId) ?? PRAISE_PRESETS[0];
 }
 
 export function formatPraiseContent(params: PraiseCardParams): {
@@ -290,29 +290,101 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function wrapTextLines(
-  ctx: CanvasRenderingContext2D,
+export interface TextMeasurer {
+  measureText(text: string): { width: number };
+}
+
+const MIXED_TOKEN_PATTERN =
+  /[¡¿(]*[A-Za-z0-9À-ÿ]+(?:['’.-][A-Za-z0-9À-ÿ]+)*[.,!?;:)"”’]*|\s+|./gu;
+
+/**
+ * Splits mixed English/Latin + CJK text into wrap-safe tokens:
+ * contiguous ASCII/Latin words stay together while individual CJK characters
+ * and CJK punctuation split independently.
+ */
+export function tokenizeMixedText(text: string): string[] {
+  return text.match(MIXED_TOKEN_PATTERN) ?? [];
+}
+
+function splitLongToken(
+  ctx: TextMeasurer,
+  token: string,
+  maxWidth: number,
+): string[] {
+  const chunks: string[] = [];
+  let piece = "";
+  for (const ch of Array.from(token)) {
+    const candidate = `${piece}${ch}`;
+    if (ctx.measureText(candidate).width > maxWidth && piece.length > 0) {
+      chunks.push(piece);
+      piece = ch;
+    } else {
+      piece = candidate;
+    }
+  }
+  if (piece.length > 0) {
+    chunks.push(piece);
+  }
+  return chunks;
+}
+
+export function wrapTextLines(
+  ctx: TextMeasurer,
   text: string,
   maxWidth: number,
 ): string[] {
-  const hasSpaces = text.includes(" ");
-  const units = hasSpaces ? text.split(" ") : Array.from(text);
-  const separator = hasSpaces ? " " : "";
+  const paragraphs = text.split(/\r?\n/);
   const lines: string[] = [];
-  let current = "";
 
-  for (const unit of units) {
-    const candidate = current.length === 0 ? unit : `${current}${separator}${unit}`;
-    if (ctx.measureText(candidate).width > maxWidth && current.length > 0) {
-      lines.push(current);
-      current = unit;
-    } else {
-      current = candidate;
+  for (const paragraph of paragraphs) {
+    if (paragraph.trim().length === 0) {
+      continue;
+    }
+    const tokens = tokenizeMixedText(paragraph);
+    let current = "";
+
+    for (const token of tokens) {
+      const isWhitespace = /^\s+$/.test(token);
+      if (isWhitespace && current.length === 0) {
+        continue;
+      }
+
+      const candidate = `${current}${token}`;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+        continue;
+      }
+
+      if (current.length > 0) {
+        const trimmed = current.trimEnd();
+        if (trimmed.length > 0) {
+          lines.push(trimmed);
+        }
+        current = "";
+      }
+
+      if (isWhitespace) {
+        continue;
+      }
+
+      if (ctx.measureText(token).width > maxWidth) {
+        const parts = splitLongToken(ctx, token, maxWidth);
+        const last = parts.pop() ?? "";
+        for (const part of parts) {
+          lines.push(part);
+        }
+        current = last;
+      } else {
+        current = token;
+      }
+    }
+
+    const tail = current.trimEnd();
+    if (tail.length > 0) {
+      lines.push(tail);
     }
   }
-  if (current.length > 0) {
-    lines.push(current);
-  }
+
   return lines;
 }
 

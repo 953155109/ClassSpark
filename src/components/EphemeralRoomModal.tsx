@@ -2,7 +2,7 @@ import {
   Bell,
   Clock,
   Flame,
-  QrCode,
+  Radio,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -10,7 +10,7 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n/useT";
 import { TEAM_COLORS } from "../schemas/appSchema";
 import type {
@@ -35,91 +35,6 @@ interface EphemeralRoomModalProps {
   onUpdateRoom: (next: EphemeralRoom) => void;
   onDestroyRoom: () => void;
   onClose: () => void;
-}
-
-function hashString(input: string): number {
-  let hash = 2166136261;
-  for (let i = 0; i < input.length; i += 1) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
-function isFinderCell(row: number, col: number, size: number): boolean {
-  const topLeft = row < 7 && col < 7;
-  const topRight = row < 7 && col >= size - 7;
-  const bottomLeft = row >= size - 7 && col < 7;
-  return topLeft || topRight || bottomLeft;
-}
-
-function isFinderFilled(localRow: number, localCol: number): boolean {
-  const border =
-    localRow === 0 || localRow === 6 || localCol === 0 || localCol === 6;
-  const center =
-    localRow >= 2 && localRow <= 4 && localCol >= 2 && localCol <= 4;
-  return border || center;
-}
-
-function DeterministicQrSvg({ value }: { value: string }) {
-  const size = 21;
-  const modules = useMemo(() => {
-    const seed = hashString(value);
-    const filled: Array<{ r: number; c: number }> = [];
-    for (let r = 0; r < size; r += 1) {
-      for (let c = 0; c < size; c += 1) {
-        if (r < 7 && c < 7) {
-          if (isFinderFilled(r, c)) filled.push({ r, c });
-          continue;
-        }
-        if (r < 7 && c >= size - 7) {
-          if (isFinderFilled(r, c - (size - 7))) filled.push({ r, c });
-          continue;
-        }
-        if (r >= size - 7 && c < 7) {
-          if (isFinderFilled(r - (size - 7), c)) filled.push({ r, c });
-          continue;
-        }
-        if (isFinderCell(r, c, size)) {
-          continue;
-        }
-        // Timing separators around finders
-        if (
-          (r === 7 && (c < 8 || c >= size - 8)) ||
-          (c === 7 && (r < 8 || r >= size - 8))
-        ) {
-          continue;
-        }
-        const bitSeed = hashString(`${seed}:${r}:${c}`);
-        if (bitSeed % 2 === 0) {
-          filled.push({ r, c });
-        }
-      }
-    }
-    return filled;
-  }, [value]);
-
-  return (
-    <svg
-      viewBox={`-2 -2 ${size + 4} ${size + 4}`}
-      className="h-44 w-44 rounded-2xl bg-white p-2 shadow-lg ring-1 ring-slate-200"
-      role="img"
-      aria-label={`Temporary classroom join code ${value}`}
-    >
-      <rect x={-2} y={-2} width={size + 4} height={size + 4} fill="#ffffff" />
-      {modules.map((cell) => (
-        <rect
-          key={`${cell.r}-${cell.c}`}
-          x={cell.c}
-          y={cell.r}
-          width={0.96}
-          height={0.96}
-          rx={0.14}
-          fill="#0f172a"
-        />
-      ))}
-    </svg>
-  );
 }
 
 function formatRemaining(ms: number): string {
@@ -197,9 +112,6 @@ export function EphemeralRoomModal({
   if (!isOpen) {
     return null;
   }
-
-  const joinUrl =
-    room !== null ? `classspark.app/join/${room.roomCode}` : "classspark.app/join";
 
   const addParticipantWithNickname = (nickname: string) => {
     if (room === null) {
@@ -339,7 +251,7 @@ export function EphemeralRoomModal({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-6 py-4">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300">
-              <QrCode className="h-5 w-5" />
+              <Radio className="h-5 w-5" />
             </span>
             <div>
               <h2
@@ -347,8 +259,8 @@ export function EphemeralRoomModal({
                 className="text-lg font-extrabold tracking-tight text-white"
               >
                 {t(
-                  "Quick-Join Ephemeral Room (Zero-Login)",
-                  "扫码临时加入房间（零登录 · 阅后即焚）",
+                  "Live Buzz-In Simulator (Interactive Preview)",
+                  "实时抢答模拟器（交互预览）",
                 )}
               </h2>
               <p className="text-xs text-slate-400">
@@ -398,17 +310,17 @@ export function EphemeralRoomModal({
 
           {room === null ? (
             <div className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-700 bg-slate-950/60 px-6 py-12 text-center">
-              <QrCode className="h-12 w-12 text-emerald-400" />
+              <Radio className="h-12 w-12 text-emerald-400" />
               <h3 className="mt-4 text-xl font-extrabold text-white">
                 {t(
-                  "No temporary room is active right now",
-                  "当前尚未开启临时互动房间",
+                  "Start the Live Buzz-In Simulator",
+                  "启动实时抢答模拟器",
                 )}
               </h3>
               <p className="mt-2 max-w-lg text-sm text-slate-400">
                 {t(
-                  "Open a 2-hour anonymous buzz-in room for this whiteboard lesson. Students pick fun temporary nicknames (no emails, no passwords, no saved history). Everything wipes automatically when class ends.",
-                  "为本节白板课开启一个 2 小时自动销毁的匿名抢答房间。学生仅需随机趣味昵称（无需邮箱、密码或账号），下课后一键清空零留存。",
+                  "Full multi-device QR join is coming in v1.1 — start a 2-hour local session to preview anonymous nicknames, the Zero-PII guard, and the ordered buzz-in queue right here.",
+                  "完整的多设备扫码加入将在 v1.1 上线——现在即可开启 2 小时本地会话，预览随机匿名昵称、零隐私拦截与实时抢答队列。",
                 )}
               </p>
               <button
@@ -421,29 +333,41 @@ export function EphemeralRoomModal({
                 className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-emerald-500 px-6 py-3 text-sm font-extrabold text-slate-950 transition hover:bg-emerald-400"
               >
                 <Sparkles className="h-4 w-4" />
-                {t("Open 2-Hour Ephemeral Room", "开启 2 小时临时房间")}
+                {t("Open Buzz-In Simulator (2h TTL)", "开启抢答模拟器（2 小时过期）")}
               </button>
             </div>
           ) : (
             <div className="grid gap-6 lg:grid-cols-12">
-              {/* Left: QR + Code */}
-              <div className="flex flex-col items-center rounded-3xl border border-slate-800 bg-slate-950/80 p-5 text-center lg:col-span-5">
-                <DeterministicQrSvg value={room.roomCode} />
-                <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-400">
-                  {t("Temporary Room Code", "临时房间代码")}
-                </p>
-                <p className="mt-1 font-mono text-3xl font-black tracking-wider text-amber-300">
-                  {room.roomCode}
-                </p>
-                <p className="mt-1 rounded-lg bg-slate-900 px-3 py-1 font-mono text-xs text-slate-300">
-                  {joinUrl}
-                </p>
-                <p className="mt-3 text-[11px] leading-relaxed text-slate-400">
-                  {t(
-                    "MVP Preview: Test student temporary nicknames & live buzz-in directly on the right. Never persisted to localStorage or any database.",
-                    "MVP 演示：可在右侧直接模拟学生用临时昵称加入并抢答。数据绝不写入 localStorage 或任何服务器数据库。",
-                  )}
-                </p>
+              {/* Left: Honest Interactive Preview Card (No Fake QR) */}
+              <div className="flex flex-col items-center justify-between rounded-3xl border border-slate-800 bg-slate-950/80 p-5 text-center lg:col-span-5">
+                <div className="flex flex-col items-center">
+                  <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 shadow-lg">
+                    <Radio className="h-8 w-8" />
+                  </span>
+                  <span className="mt-3 rounded-full bg-amber-400/15 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-300 ring-1 ring-amber-400/30">
+                    {t("Coming in v1.1 · Multi-Device QR", "v1.1 即将上线 · 多设备扫码")}
+                  </span>
+                  <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-400">
+                    {t("Simulator Session Code", "模拟会话代码")}
+                  </p>
+                  <p className="mt-1 font-mono text-3xl font-black tracking-wider text-amber-300">
+                    {room.roomCode}
+                  </p>
+                  <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5 text-left text-xs leading-relaxed text-slate-300">
+                    <p className="font-bold text-white">
+                      {t(
+                        "Full multi-device QR join is coming in v1.1 — test the Zero-PII buzz-in queue right here.",
+                        "完整的多设备扫码加入将在 v1.1 上线——现在即可在右侧直接体验零隐私抢答队列。",
+                      )}
+                    </p>
+                    <p className="mt-1.5 text-[11px] text-slate-400">
+                      {t(
+                        "Local sessionStorage only with a 2-hour auto-destroy timer. Zero student accounts or server logs.",
+                        "仅存于本地 sessionStorage 并带 2 小时自动销毁计时器，零学生账号与服务器日志。",
+                      )}
+                    </p>
+                  </div>
+                </div>
 
                 <button
                   type="button"

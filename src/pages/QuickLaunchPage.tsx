@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Laptop,
   Maximize2,
@@ -41,6 +42,7 @@ import { useClassSparkStore } from "../store/useClassSparkStore";
 import { useClassroomStore } from "../store/useClassroomStore";
 import { useTeacherAuthStore } from "../store/useTeacherAuthStore";
 import { generateByokDeck, generateDemoDeck } from "../utils/aiGenerator";
+import { trackDeckGenerated } from "../utils/analytics";
 import {
   anonymizeRosterDraft,
   detectPromptPii,
@@ -147,6 +149,7 @@ export function QuickLaunchPage() {
   const displayMode = useTeacherAuthStore((state) => state.displayMode);
   const signInWithGoogle = useTeacherAuthStore((state) => state.signInWithGoogle);
   const signInWithEmail = useTeacherAuthStore((state) => state.signInWithEmail);
+  const signOut = useTeacherAuthStore((state) => state.signOut);
   const setDisplayMode = useTeacherAuthStore((state) => state.setDisplayMode);
 
   const classes = useClassroomStore((state) => state.classes);
@@ -164,7 +167,8 @@ export function QuickLaunchPage() {
 
   const [step, setStep] = useState<LaunchStep>(teacher !== null ? 2 : 1);
 
-  // Step 1: Sign-In
+  // Step 1: Experience Mode
+  const [personaDrawerOpen, setPersonaDrawerOpen] = useState(false);
   const [emailInput, setEmailInput] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
 
@@ -194,7 +198,7 @@ export function QuickLaunchPage() {
   const [generatedDeck, setGeneratedDeck] = useState<InteractiveDeck | null>(null);
 
   const stepLabels: ReadonlyArray<{ num: LaunchStep; en: string; zh: string }> = [
-    { num: 1, en: "Google Sign-In", zh: "Google 登录" },
+    { num: 1, en: "Get Started", zh: "选择体验方式" },
     { num: 2, en: "Class Roster", zh: "班级名单" },
     { num: 3, en: "Topic & Standard", zh: "主题与课标" },
     { num: 4, en: "Project & Play", zh: "全屏开玩" },
@@ -338,6 +342,11 @@ export function QuickLaunchPage() {
     }
 
     addDeck(result.deck);
+    trackDeckGenerated({
+      engineType: result.deck.engineType,
+      gradeLevel: result.deck.gradeLevel,
+      mode: modeToUse,
+    });
     setGeneratedDeck(result.deck);
     playCorrect(soundMuted);
     setStep(4);
@@ -374,8 +383,8 @@ export function QuickLaunchPage() {
           </span>
           <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
             {t(
-              "From Google Sign-In to Live Whiteboard Game",
-              "从 Google 一键登录到全屏白板开玩",
+              "From Zero Setup to Live Whiteboard Game",
+              "零门槛启动，直达全屏白板互动游戏",
             )}
           </h1>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-600">
@@ -435,130 +444,193 @@ export function QuickLaunchPage() {
 
         {/* Active Step Card */}
         <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5 sm:p-8">
-          {/* STEP 1: Google SSO First */}
+          {/* STEP 1: Choose Experience Mode (Honest Guest-First + Optional Demo Persona) */}
           {step === 1 ? (
             <div className="mx-auto max-w-lg text-center">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
                 <ShieldCheck className="h-4 w-4" />
-                {t("Step 1 · Teacher-Only SSO", "第 1 步 · 纯教师端一键登录")}
+                {t("Step 1 · Choose How to Start", "第 1 步 · 选择体验方式")}
               </span>
               <h2 className="mt-3 text-2xl font-extrabold text-slate-900">
                 {teacher !== null
-                  ? t("Signed in & Ready!", "已登录，准备就绪！")
+                  ? t("Demo Persona Active", "已启用示例教师身份")
                   : t(
-                      "Sign in with Google Workspace",
-                      "使用 Google 教育账号一键登录",
+                      "Launch Instantly — No Sign-In Required",
+                      "免登录立即开始体验",
                     )}
               </h2>
               <p className="mt-1.5 text-sm text-slate-500">
                 {t(
-                  "Chromebook & Google Workspace native. Zero student roster permissions requested.",
-                  "原生适配 Chromebook 与 Google 教育邮箱，不申请任何学生花名册敏感权限。",
+                  "Try the full classroom workflow right in your browser. Zero student accounts and zero data sent to our servers.",
+                  "直接在浏览器里体验完整课堂流程。零学生账号、零数据上传服务器。",
                 )}
               </p>
 
               {teacher !== null ? (
-                <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-left">
+                <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-left">
                   <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-extrabold text-slate-900">
-                        {teacher.name}
-                      </p>
-                      <p className="text-xs text-slate-600">{teacher.email}</p>
-                      <p className="mt-1 text-[11px] font-bold text-emerald-700">
-                        ✓{" "}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-sm font-extrabold text-slate-900">
+                          {teacher.name}
+                        </p>
+                        <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">
+                          Demo Preview
+                        </span>
+                      </div>
+                      <p className="truncate text-xs text-slate-600">{teacher.email}</p>
+                      <p className="mt-1 text-[11px] font-semibold text-amber-900">
                         {teacher.provider === "google_sso"
-                          ? t("Google Workspace SSO (openid · email · profile)", "Google 教育账号 SSO（仅基础权限）")
-                          : t("School Email", "学校邮箱")}
+                          ? t(
+                              "Simulated Workspace persona stored locally (not live Google OAuth).",
+                              "本地模拟教育账号身份（非真实 Google OAuth 登录）。",
+                            )
+                          : t("Local demo school email", "本地演示学校邮箱")}
                       </p>
                     </div>
                     <GoogleLogoSvg className="h-7 w-7 shrink-0" />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setStep(2)}
-                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-extrabold text-white hover:bg-indigo-500"
-                  >
-                    {t("Continue to Class Roster", "下一步：导入班级名单")}
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
+                  <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => setStep(2)}
+                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-extrabold text-white hover:bg-indigo-500"
+                    >
+                      {t("Continue to Class Roster", "下一步：导入班级名单")}
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => signOut()}
+                      className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      {t("Switch to Guest", "切回访客模式")}
+                    </button>
+                  </div>
                 </div>
               ) : (
-                <div className="mt-6 space-y-3">
-                  {DEMO_GOOGLE_ACCOUNTS.map((acct, idx) => (
-                    <button
-                      key={acct.email}
-                      type="button"
-                      onClick={() => handleGoogleContinue(acct)}
-                      className={`flex w-full items-center justify-between gap-3 rounded-2xl px-5 py-4 text-left transition ${
-                        idx === 0
-                          ? "border-2 border-slate-900 bg-white shadow-md hover:-translate-y-0.5 hover:bg-slate-50"
-                          : "border border-slate-200 bg-slate-50 hover:border-indigo-300 hover:bg-white"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <GoogleLogoSvg className="h-6 w-6 shrink-0" />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-extrabold text-slate-900">
-                            {idx === 0
-                              ? t("Continue with Google Workspace", "使用 Google 教育账号一键登录")
-                              : acct.name}
-                          </p>
-                          <p className="truncate text-xs text-slate-500">
-                            {acct.email} · {lang === "zh" ? acct.roleZh : acct.roleEn}
-                          </p>
-                        </div>
-                      </div>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
-                    </button>
-                  ))}
+                <div className="mt-6 space-y-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playCorrect(soundMuted);
+                      setStep(2);
+                    }}
+                    className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-indigo-600 px-6 py-4 text-base font-extrabold text-white shadow-lg shadow-indigo-600/25 transition hover:-translate-y-0.5 hover:bg-indigo-500"
+                  >
+                    <Rocket className="h-5 w-5 shrink-0" />
+                    {t(
+                      "Launch Instantly as Guest (No Sign-In)",
+                      "以访客身份立即开始（免登录）",
+                    )}
+                    <ArrowRight className="h-5 w-5 shrink-0" />
+                  </button>
 
                   <p className="text-[11px] font-semibold text-emerald-700">
                     {t(
-                      "Scopes: openid · email · profile only • COPPA & FERPA Safe",
-                      "仅申请基础权限：openid · email · profile • 符合 COPPA & FERPA",
+                      "100% Zero-Student-PII • Works on SMART Boards & Chromebooks • COPPA & FERPA Safe",
+                      "100% 零学生个人信息 • 适配 SMART 白板与 Chromebook • 符合 COPPA & FERPA",
                     )}
                   </p>
 
-                  <div className="my-4 flex items-center gap-3">
-                    <span className="h-px flex-1 bg-slate-200" />
-                    <span className="text-[11px] font-bold uppercase text-slate-400">
-                      {t("Or school email", "或学校邮箱")}
-                    </span>
-                    <span className="h-px flex-1 bg-slate-200" />
-                  </div>
-
-                  <form onSubmit={handleEmailSignIn} className="flex gap-2">
-                    <input
-                      type="email"
-                      value={emailInput}
-                      onChange={(e) => {
-                        setEmailInput(e.target.value);
-                        if (emailError !== null) setEmailError(null);
-                      }}
-                      placeholder="teacher@school.edu"
-                      className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-indigo-500"
-                    />
+                  {/* Collapsible Simulated Workspace Demo Persona Section */}
+                  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 text-left">
                     <button
-                      type="submit"
-                      className="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-600"
+                      type="button"
+                      aria-expanded={personaDrawerOpen}
+                      onClick={() => {
+                        playClick(soundMuted);
+                        setPersonaDrawerOpen((prev) => !prev);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 px-4 py-3 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
                     >
-                      {t("Sign In", "登录")}
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span>
+                          {t(
+                            "Preview Demo Teacher Persona (Simulated Workspace Account)",
+                            "预览示例教师身份（模拟教育账号）",
+                          )}
+                        </span>
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide text-amber-800">
+                          Demo Preview
+                        </span>
+                      </span>
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${
+                          personaDrawerOpen ? "rotate-180" : ""
+                        }`}
+                      />
                     </button>
-                  </form>
-                  {emailError !== null ? (
-                    <p className="text-left text-xs font-semibold text-rose-600">
-                      {emailError}
-                    </p>
-                  ) : null}
 
-                  <button
-                    type="button"
-                    onClick={() => setStep(2)}
-                    className="mt-2 inline-block text-xs font-semibold text-slate-500 hover:text-indigo-600 hover:underline"
-                  >
-                    {t("Skip Sign-In (Guest Demo) →", "跳过登录（访客体验）→")}
-                  </button>
+                    {personaDrawerOpen ? (
+                      <div className="space-y-3 border-t border-slate-200 bg-white p-4">
+                        <p className="text-[11px] leading-relaxed text-slate-500">
+                          {t(
+                            "Preview only — these are simulated local accounts to test teacher-facing branding (not live Google OAuth). Real Google Workspace SSO launches in v1.1.",
+                            "仅作演示预览——以下为本地模拟账号，用于体验教师端界面（非真实 Google OAuth 登录）。真实 Google SSO 将在 v1.1 上线。",
+                          )}
+                        </p>
+
+                        <div className="space-y-2">
+                          {DEMO_GOOGLE_ACCOUNTS.map((acct) => (
+                            <button
+                              key={acct.email}
+                              type="button"
+                              onClick={() => handleGoogleContinue(acct)}
+                              className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left transition hover:border-indigo-300 hover:bg-white"
+                            >
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <GoogleLogoSvg className="h-5 w-5 shrink-0" />
+                                <div className="min-w-0">
+                                  <p className="truncate text-xs font-extrabold text-slate-900">
+                                    {acct.name}
+                                  </p>
+                                  <p className="truncate text-[11px] text-slate-500">
+                                    {acct.email} · {lang === "zh" ? acct.roleZh : acct.roleEn}
+                                  </p>
+                                </div>
+                              </div>
+                              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide text-amber-800">
+                                Demo Preview
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="my-2 flex items-center gap-3">
+                          <span className="h-px flex-1 bg-slate-200" />
+                          <span className="text-[10px] font-bold uppercase text-slate-400">
+                            {t("Or local school email", "或本地演示邮箱")}
+                          </span>
+                          <span className="h-px flex-1 bg-slate-200" />
+                        </div>
+
+                        <form onSubmit={handleEmailSignIn} className="flex gap-2">
+                          <input
+                            type="email"
+                            value={emailInput}
+                            onChange={(e) => {
+                              setEmailInput(e.target.value);
+                              if (emailError !== null) setEmailError(null);
+                            }}
+                            placeholder="teacher@school.edu"
+                            className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500"
+                          />
+                          <button
+                            type="submit"
+                            className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-600"
+                          >
+                            {t("Preview", "体验")}
+                          </button>
+                        </form>
+                        {emailError !== null ? (
+                          <p className="text-left text-xs font-semibold text-rose-600">
+                            {emailError}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
               )}
             </div>

@@ -116,8 +116,8 @@ export function TeacherSignInModal({
             </h2>
             <p className="mt-1 text-xs text-slate-500">
               {t(
-                "Optimized for Chromebooks & Google Workspace for Education. Students never need accounts.",
-                "专为 Chromebook 与 Google Workspace 教育版优化，学生永远无需账号。",
+                "Local Demo Preview: Try a simulated Google Workspace teacher persona (no live Google OAuth yet). Students never need accounts.",
+                "本地演示预览：可体验模拟的 Google 教育账号身份（暂未接入真实 Google OAuth），学生永远无需账号。",
               )}
             </p>
           </div>
@@ -140,13 +140,20 @@ export function TeacherSignInModal({
                 handleGooglePick(primaryGoogle);
               }
             }}
-            className="flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-slate-900 bg-white px-5 py-3.5 text-sm font-extrabold text-slate-900 shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-md"
+            className="flex w-full items-center justify-between gap-2 rounded-2xl border-2 border-slate-900 bg-white px-4 py-3.5 text-sm font-extrabold text-slate-900 shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-md"
           >
-            <GoogleLogoSvg className="h-5 w-5 shrink-0" />
-            {t(
-              "Continue with Google Workspace",
-              "使用 Google 教育账号一键登录",
-            )}
+            <span className="flex min-w-0 items-center gap-2.5">
+              <GoogleLogoSvg className="h-5 w-5 shrink-0" />
+              <span className="truncate">
+                {t(
+                  "Preview Demo Workspace Persona",
+                  "预览示例 Google 教育账号",
+                )}
+              </span>
+            </span>
+            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-800">
+              Demo Preview
+            </span>
           </button>
 
           <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-emerald-700">
@@ -190,7 +197,12 @@ export function TeacherSignInModal({
                       {lang === "zh" ? acct.roleZh : acct.roleEn}
                     </p>
                   </div>
-                  <GoogleLogoSvg className="h-4 w-4 shrink-0" />
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide text-amber-800">
+                      Demo Preview
+                    </span>
+                    <GoogleLogoSvg className="h-4 w-4 shrink-0" />
+                  </span>
                 </button>
               ))}
             </div>

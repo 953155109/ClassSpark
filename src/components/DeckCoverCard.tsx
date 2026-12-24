@@ -8,6 +8,7 @@ import {
   type EngineType,
   type InteractiveDeck,
 } from "../schemas/deckSchema";
+import { trackTemplateTried } from "../utils/analytics";
 
 interface CoverPalette {
   bg: string;
@@ -236,6 +237,12 @@ export function DeckCoverCard({
               <Link
                 to={`/play/${deck.id}`}
                 title={`${t("Try It", "试一试")} · ${engineLabel}`}
+                onClick={() =>
+                  trackTemplateTried({
+                    engineType: deck.engineType,
+                    subject: deck.subject,
+                  })
+                }
                 className="inline-flex flex-1 items-center justify-center gap-1 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
               >
                 <Eye className="h-3.5 w-3.5" />

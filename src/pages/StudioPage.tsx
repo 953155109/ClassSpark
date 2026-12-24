@@ -45,6 +45,10 @@ import {
 } from "../schemas/deckSchema";
 import { useClassSparkStore } from "../store/useClassSparkStore";
 import { generateByokDeck, generateDemoDeck } from "../utils/aiGenerator";
+import {
+  trackDeckGenerated,
+  trackTemplateRemixed,
+} from "../utils/analytics";
 import { detectPromptPii, scrubPromptPii } from "../utils/piiGuard";
 
 const StudioTabSchema = z.enum(["library", "templates"]);
@@ -189,6 +193,11 @@ export function StudioPage() {
     }
 
     addDeck(result.deck);
+    trackDeckGenerated({
+      engineType: result.deck.engineType,
+      gradeLevel: result.deck.gradeLevel,
+      mode: modeToUse,
+    });
     setActiveTab("library");
     setEditingDeckId(result.deck.id);
     setGeneratorOpen(false);
@@ -207,6 +216,10 @@ export function StudioPage() {
       createdAt: new Date().toISOString(),
     };
     addDeck(remixed);
+    trackTemplateRemixed({
+      engineType: template.engineType,
+      subject: template.subject,
+    });
     setActiveTab("library");
     setEditingDeckId(remixed.id);
     setStatusBanner(

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { LanguageSwitch } from "../components/LanguageSwitch";
 import { Navbar } from "../components/Navbar";
 import { useT } from "../i18n/useT";
 
@@ -141,16 +142,20 @@ export function GuidePage() {
                   "选择年级（3–8），输入主题或粘贴课文，也可选填课标，例如 NGSS 5-PS1-3。",
                 ),
                 t(
-                  "Click “Generate Jeopardy Battle”. Demo Mode takes about 2 seconds and needs no API key.",
-                  "点击“生成 Jeopardy 对战”。Demo 模式约 2 秒完成，无需 API Key。",
+                  "Choose one of 6 interactive game engines (Battle Grid, Touch Sort / Timeline, Escape Lock, Four Corners, Vocab Match, or Step Explorer), pick a grade (3–8), and optionally add a standard such as NGSS 5-PS1-3.",
+                  "从 6 种互动引擎（抢答棋盘、触屏分类/时间轴、密码箱闯关、四角辩论、词汇配对、分步讲解）中任选一种，选择年级（3–8）并可选填课标，例如 NGSS 5-PS1-3。",
                 ),
                 t(
-                  "Optionally edit any clue — click a tile in the preview grid to change the question, answer, hint, or Daily Double.",
-                  "可选：点击预览棋盘中的格子，修改题目、答案、提示或 Daily Double。",
+                  "Click “Generate Interactive Deck”. Demo Mode takes about 2 seconds and needs no API key — or pick any of the 93 North American curriculum templates directly.",
+                  "点击“生成互动课件”。Demo 模式约 2 秒完成，无需 API Key；也可直接从模板馆挑选 93 套北美课标模板。",
                 ),
                 t(
-                  "Click “Launch Fullscreen Whiteboard”, then press Fullscreen on the board to project it.",
-                  "点击“启动全屏白板”，再在棋盘页点击全屏按钮投屏。",
+                  "Optionally edit any question, answer, hint, or prompt right inside the Studio preview.",
+                  "可选：在工作室预览区直接编辑题目、答案、提示或讨论句式。",
+                ),
+                t(
+                  "Click “Launch Fullscreen Whiteboard”, then choose 16:9 Board or 13\" Chromebook view to project it.",
+                  "点击“启动全屏白板”，选择 16:9 教室白板或 13 寸 Chromebook 视图即可开玩。",
                 ),
               ]}
             />
@@ -180,20 +185,20 @@ export function GuidePage() {
             <BulletList
               items={[
                 t(
-                  "Demo Mode (default): no API key. ClassSpark matches your topic to one of 3 built-in boards — Ecosystems (Grade 5 Science), Ratios & Proportions (Grade 6 Math), or The American Revolution (Grade 7 Social Studies).",
-                  "Demo 模式（默认）：无需 API Key。ClassSpark 会把你的主题匹配到 3 套内置棋盘之一——生态系统（5 年级科学）、比与比例（6 年级数学）、美国独立战争（7 年级社会研究）。",
+                  "Template Gallery (93 Templates): browse 93 North American Grade 3–8 templates across Science (NGSS), Math (CCSS), ELA, Social Studies (C3), ESL/ELL (WIDA), and SEL & Routines — interleaved across all 6 interactive engines.",
+                  "模板馆（93 套模板）：覆盖科学（NGSS）、数学（CCSS）、阅读写作、社会历史（C3）、双语 ESL（WIDA）与 SEL 课堂常规，完整分布于 6 大互动引擎。",
                 ),
                 t(
-                  "BYOK API Mode: use your own OpenAI-compatible key to generate a brand-new board from your own text. The answer is checked against a strict schema; if it fails you can retry or switch to Demo Mode.",
-                  "BYOK API 模式：使用你自己的 OpenAI 兼容 Key，根据你的文本生成全新棋盘。返回结果会经过严格 Schema 校验；失败时可重试或切回 Demo 模式。",
+                  "Demo Mode (default): no API key needed. ClassSpark matches your topic to high-quality built-in decks across all 6 engines without external requests.",
+                  "Demo 模式（默认）：无需 API Key。ClassSpark 会把你的主题智能匹配到 6 大引擎的高质量内置模板，无需外部请求。",
                 ),
                 t(
-                  "Every board is 4 categories × 4 clues worth 100, 200, 300 and 400 points, with 1–2 Daily Doubles.",
-                  "每个棋盘由 4 个分类 × 4 道题组成，分值为 100、200、300、400，并含 1–2 个 Daily Double。",
+                  "BYOK API Mode: use your own OpenAI-compatible key to generate a brand-new structured JSON deck from your own text. Every response is validated with Zod; if it fails you can retry or switch to Demo Mode.",
+                  "BYOK API 模式：使用你自己的 OpenAI 兼容 Key，根据你的文本生成全新结构化 JSON 课件。返回结果经 Zod 严格校验；失败时可重试或切回 Demo 模式。",
                 ),
                 t(
-                  "Your Deck Library lists all saved boards. Use Edit to tweak, Play to launch, or the trash icon to delete. “Restore Missing Templates” brings back the starter boards.",
-                  "“我的题库”列出所有已保存的棋盘：编辑可修改，开始可直接上课，垃圾桶图标可删除。“恢复缺失模板”可找回内置样板。",
+                  "Your Deck Library lists all saved decks. Use Edit to tweak, Present to launch, or the trash icon to delete. “Restore 5 Starter Decks” brings back the curated starter set.",
+                  "“我的课件”列出所有已保存的课件：编辑可修改，放映可直接上课，垃圾桶图标可删除。“恢复 5 套示例课件”可找回初始样板。",
                 ),
               ]}
             />
@@ -425,8 +430,8 @@ export function GuidePage() {
                 </p>
                 <p>
                   {t(
-                    "Yes. Use the EN / 中文 switch in the top bar (also on the game board). Your choice is remembered.",
-                    "可以。使用顶部栏（游戏棋盘页同样有）的 EN / 中文 切换，你的选择会被记住。",
+                    "Yes. Use the EN / 中文 switcher at the bottom of this User Guide, or add ?lang=zh / ?lang=en to any URL. Your choice is saved locally.",
+                    "可以。你可以在本使用说明页面底部使用 EN / 中文 切换器，或在任意网址后加上 ?lang=zh / ?lang=en，选择会自动保存在本地。",
                   )}
                 </p>
               </div>
@@ -445,6 +450,21 @@ export function GuidePage() {
             </div>
           </GuideSection>
         </div>
+
+        <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200 bg-white px-6 py-4 shadow-sm">
+          <div className="text-xs text-slate-600">
+            <p className="font-bold text-slate-900">
+              {t("Interface Language / 界面语言", "界面语言 / Interface Language")}
+            </p>
+            <p className="mt-0.5">
+              {t(
+                "Tip: Top navbars default to pure English for US classrooms. Switch anytime here or via ?lang=zh / ?lang=en.",
+                "提示：顶部导航栏默认保持纯英文界面，适合美国课堂展示。随时在此处切换，或使用网址参数 ?lang=zh / ?lang=en。",
+              )}
+            </p>
+          </div>
+          <LanguageSwitch forceVisible />
+        </footer>
       </main>
     </div>
   );

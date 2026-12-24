@@ -1,4 +1,6 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { syncLangFromSearch } from "./i18n/useT";
 import { ClassroomPage } from "./pages/ClassroomPage";
 import { GuidePage } from "./pages/GuidePage";
 import { LandingPage } from "./pages/LandingPage";
@@ -7,9 +9,18 @@ import { QuickLaunchPage } from "./pages/QuickLaunchPage";
 import { StudioPage } from "./pages/StudioPage";
 import { TrustPage } from "./pages/TrustPage";
 
+function LangQuerySync() {
+  const location = useLocation();
+  useEffect(() => {
+    syncLangFromSearch(location.search);
+  }, [location.search]);
+  return null;
+}
+
 export function App() {
   return (
     <BrowserRouter>
+      <LangQuerySync />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/launch" element={<QuickLaunchPage />} />

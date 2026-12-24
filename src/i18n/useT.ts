@@ -18,7 +18,27 @@ function applyDocumentLang(lang: Lang): void {
       : "ClassSpark — AI Live Whiteboard Games for Grade 3–8";
 }
 
+function parseLangFromSearch(search: string): Lang | null {
+  if (!search) {
+    return null;
+  }
+  const params = new URLSearchParams(search);
+  const raw = params.get("lang");
+  if (raw === null) {
+    return null;
+  }
+  const parsed = LangSchema.safeParse(raw.toLowerCase());
+  return parsed.success ? parsed.data : null;
+}
+
 function loadInitialLang(): Lang {
+  if (typeof window !== "undefined") {
+    const queryLang = parseLangFromSearch(window.location.search);
+    if (queryLang !== null) {
+      saveStorage(LANG_STORAGE_KEY, queryLang);
+      return queryLang;
+    }
+  }
   const loaded = loadValidatedStorage(LANG_STORAGE_KEY, LangSchema);
   return loaded.status === "ok" ? loaded.data : "en";
 }
@@ -39,6 +59,14 @@ export const useLangStore = create<LangStore>((set) => ({
     set({ lang });
   },
 }));
+
+/** Syncs language state when navigating with `?lang=en` or `?lang=zh`. */
+export function syncLangFromSearch(search: string): void {
+  const queryLang = parseLangFromSearch(search);
+  if (queryLang !== null && queryLang !== useLangStore.getState().lang) {
+    useLangStore.getState().setLang(queryLang);
+  }
+}
 
 /** Non-hook access for utilities (generators, validators). */
 export function getLang(): Lang {

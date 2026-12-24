@@ -12,6 +12,7 @@ import {
 import { useEffect, useState } from "react";
 import { useT } from "../i18n/useT";
 import type { Student } from "../schemas/classroomSchema";
+import { trackPraiseCardExported } from "../utils/analytics";
 import {
   PRAISE_LANGUAGES,
   PRAISE_PRESETS,
@@ -92,6 +93,7 @@ export function PraiseCardModal({
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(buildPraiseCopyText(cardParams));
+      trackPraiseCardExported({ lang: cardLang, format: "copy" });
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2400);
     } catch {
@@ -102,6 +104,7 @@ export function PraiseCardModal({
   const handleDownload = () => {
     const ok = exportPraiseCardPng(cardParams);
     if (ok) {
+      trackPraiseCardExported({ lang: cardLang, format: "png" });
       setDownloaded(true);
       window.setTimeout(() => setDownloaded(false), 2400);
     }

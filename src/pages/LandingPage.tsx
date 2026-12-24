@@ -19,6 +19,11 @@ import { Navbar } from "../components/Navbar";
 import { PrincipalLetterModal } from "../components/PrincipalLetterModal";
 import { GoogleLogoSvg } from "../components/TeacherSignInModal";
 import { useT } from "../i18n/useT";
+import {
+  trackLandingCtaClicked,
+  trackPricingCtaClicked,
+  trackPrincipalLetterOpened,
+} from "../utils/analytics";
 
 const SAMPLE_POINTS = [100, 200, 300, 400] as const;
 
@@ -67,6 +72,7 @@ export function LandingPage() {
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 <Link
                   to="/launch"
+                  onClick={() => trackLandingCtaClicked("launch_loop")}
                   className="inline-flex items-center justify-center gap-2.5 rounded-2xl border-2 border-slate-900 bg-white px-6 py-4 text-base font-extrabold text-slate-900 shadow-lg shadow-slate-900/10 transition hover:-translate-y-0.5 hover:bg-slate-50"
                 >
                   <GoogleLogoSvg className="h-5 w-5 shrink-0" />
@@ -77,6 +83,7 @@ export function LandingPage() {
                 </Link>
                 <Link
                   to="/app"
+                  onClick={() => trackLandingCtaClicked("instant_demo")}
                   className="inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-6 py-4 text-base font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:-translate-y-0.5 hover:bg-indigo-500"
                 >
                   {t("Try Instant Demo (No Login)", "立即试玩 Demo（无需登录）")}
@@ -87,6 +94,7 @@ export function LandingPage() {
               <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
                 <Link
                   to="/play/demo-ecosystems"
+                  onClick={() => trackLandingCtaClicked("live_board")}
                   className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-700 hover:text-indigo-700 hover:underline"
                 >
                   <Monitor className="h-4 w-4 text-indigo-600" />
@@ -94,6 +102,7 @@ export function LandingPage() {
                 </Link>
                 <Link
                   to="/classroom"
+                  onClick={() => trackLandingCtaClicked("classroom_hub")}
                   className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-700 hover:underline"
                 >
                   <Sparkles className="h-4 w-4" />
@@ -345,6 +354,7 @@ export function LandingPage() {
                 </ul>
                 <Link
                   to="/app"
+                  onClick={() => trackPricingCtaClicked({ plan: "free" })}
                   className="mt-8 inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-900 transition hover:border-indigo-400 hover:text-indigo-700"
                 >
                   {t("Start Free in Studio", "在工作室免费开始")}
@@ -387,6 +397,7 @@ export function LandingPage() {
                 </ul>
                 <Link
                   to="/app"
+                  onClick={() => trackPricingCtaClicked({ plan: "pro" })}
                   className="mt-8 inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/20 transition hover:bg-indigo-500"
                 >
                   {t("Try Instant Demo First", "先试玩 Demo")}
@@ -418,7 +429,11 @@ export function LandingPage() {
                 </ul>
                 <button
                   type="button"
-                  onClick={() => setLetterModalOpen(true)}
+                  onClick={() => {
+                    trackPricingCtaClicked({ plan: "school_pack" });
+                    trackPrincipalLetterOpened({ plan: "school_pack" });
+                    setLetterModalOpen(true);
+                  }}
                   className="mt-8 inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-sm font-extrabold text-slate-950 transition hover:bg-amber-300"
                 >
                   <FileText className="h-4 w-4" />
@@ -444,7 +459,10 @@ export function LandingPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setLetterModalOpen(true)}
+                onClick={() => {
+                  trackPrincipalLetterOpened({ plan: "pricing_banner" });
+                  setLetterModalOpen(true);
+                }}
                 className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-500"
               >
                 <FileText className="h-4 w-4" />

@@ -8,7 +8,7 @@ import {
   Maximize2,
   Minimize2,
   Monitor,
-  QrCode,
+  Radio,
   RotateCcw,
   Star,
 } from "lucide-react";
@@ -40,6 +40,7 @@ import {
 } from "../schemas/ephemeralRoomSchema";
 import { useClassSparkStore } from "../store/useClassSparkStore";
 import { useTeacherAuthStore } from "../store/useTeacherAuthStore";
+import { trackWhiteboardLaunched } from "../utils/analytics";
 import { playClick } from "../utils/soundEngine";
 
 const CATEGORY_COLORS = [
@@ -104,6 +105,18 @@ export function PlayPage() {
     setPreviewAnsweredIds([]);
     setEphemeralRoom(deckId !== undefined ? loadEphemeralRoom(deckId) : null);
   }, [deckId]);
+
+  const deckKeyId = deck?.id ?? null;
+  const deckEngineType = deck?.engineType ?? null;
+  useEffect(() => {
+    if (deckKeyId === null || deckEngineType === null) {
+      return;
+    }
+    trackWhiteboardLaunched({
+      engineType: deckEngineType,
+      displayMode: useTeacherAuthStore.getState().displayMode,
+    });
+  }, [deckKeyId, deckEngineType]);
 
   const handleCreateRoom = useCallback(() => {
     if (deck === null) {
@@ -324,8 +337,8 @@ export function PlayPage() {
             }}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-emerald-200 transition hover:border-emerald-400/60 hover:bg-slate-800 hover:text-white"
           >
-            <QrCode className="h-4 w-4 text-emerald-400" />
-            <span className="hidden sm:inline">{t("Quick Join", "扫码加入")}</span>
+            <Radio className="h-4 w-4 text-emerald-400" />
+            <span className="hidden sm:inline">{t("Buzz-In", "抢答器")}</span>
             {ephemeralRoom !== null ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
