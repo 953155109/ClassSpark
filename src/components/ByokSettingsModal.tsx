@@ -154,7 +154,7 @@ export function ByokSettingsModal({
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               {t("Local Browser Storage Only", "仅保存在本地浏览器")}
             </div>
-            {lang === "zh" ? (<>你的 API Key 只保存在本浏览器的 <code className="rounded bg-white px-1 py-0.5">localStorage</code> 中，并直接发送到你配置的 Base URL。返回内容会用 <code className="rounded bg-white px-1 py-0.5">JeopardyEngineSchema.safeParse()</code> 严格校验。</>) : (<>Your API key stays inside this browser’s <code className="rounded bg-white px-1 py-0.5">localStorage</code> and is sent directly to your configured Base URL. Responses are strictly verified with <code className="rounded bg-white px-1 py-0.5">JeopardyEngineSchema.safeParse()</code>.</>)}
+            {lang === "zh" ? (<>你的 API Key 只保存在本浏览器的 <code className="rounded bg-white px-1 py-0.5">localStorage</code> 中，并直接发送到你配置的 Base URL。返回内容会用 <code className="rounded bg-white px-1 py-0.5">InteractiveDeckSchema.safeParse()</code> 严格校验。</>) : (<>Your API key stays inside this browser’s <code className="rounded bg-white px-1 py-0.5">localStorage</code> and is sent directly to your configured Base URL. Responses are strictly verified with <code className="rounded bg-white px-1 py-0.5">InteractiveDeckSchema.safeParse()</code>.</>)}
           </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-2">

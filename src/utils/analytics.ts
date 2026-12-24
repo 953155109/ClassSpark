@@ -64,7 +64,7 @@ export function initAnalytics(): void {
       mask_all_element_attributes: true,
       autocapture: false,
       disable_session_recording: true,
-      capture_pageview: true,
+      capture_pageview: "history_change",
     });
     initialized = true;
   } catch {

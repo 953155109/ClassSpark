@@ -77,6 +77,11 @@ export function PrincipalLetterModal({ isOpen, onClose }: PrincipalLetterModalPr
   const quoteNumber = `CS-${new Date().getFullYear()}-${selectedPlan === "school_pack" ? "1048" : "0892"}`;
 
   const emailSubject = `Instructional Tool Request: ClassSpark (${plan.label}) for ${safeSchool}`;
+  const trustUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/trust`
+      : "https://classspark-jet.vercel.app/trust";
+
   const emailBody = `Subject: ${emailSubject}
 
 Dear Principal / Instructional Budget Coordinator,
@@ -93,7 +98,7 @@ Investment & Billing:
 • Annual Total: ${plan.priceDisplay}
 • Quote Reference: ${quoteNumber} (Purchase Orders & school checks accepted)
 
-You can review the 1-page IT & Privacy Trust Summary anytime at: https://classspark.app/trust
+You can review the 1-page IT & Privacy Trust Summary anytime at: ${trustUrl}
 
 Thank you for considering this request to boost student engagement while saving valuable planning time!
 
