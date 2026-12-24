@@ -6,7 +6,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Team } from "../schemas/appSchema";
 import type { JeopardyTile } from "../schemas/deckSchema";
 import {
@@ -55,26 +55,48 @@ export function QuestionModal({
   const [showHint, setShowHint] = useState(false);
   const [answerRevealed, setAnswerRevealed] = useState(false);
   const [celebrationTeamName, setCelebrationTeamName] = useState<string | null>(null);
+  const tileRef = useRef<JeopardyTile | null>(tile);
+  const soundMutedRef = useRef(soundMuted);
+  const closeTimerRef = useRef<number | null>(null);
+
+  tileRef.current = tile;
+  soundMutedRef.current = soundMuted;
+
+  const tileId = tile?.id ?? null;
 
   useEffect(() => {
-    if (tile === null) {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+
+    const activeTile = tileRef.current;
+    if (tileId === null || activeTile === null) {
       return;
     }
+
     setShowHint(false);
     setAnswerRevealed(false);
     setCelebrationTeamName(null);
 
-    if (tile.isDailyDouble && !tile.answered) {
+    if (activeTile.isDailyDouble && !activeTile.answered) {
       setShowDailyDoubleSplash(true);
-      playDailyDouble(soundMuted);
+      playDailyDouble(soundMutedRef.current);
     } else {
       setShowDailyDoubleSplash(false);
-      playClick(soundMuted);
+      playClick(soundMutedRef.current);
     }
-  }, [tile, soundMuted]);
+
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, [tileId]);
 
   useEffect(() => {
-    if (tile === null) {
+    if (tileId === null) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -84,7 +106,7 @@ export function QuestionModal({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [tile, onClose]);
+  }, [tileId, onClose]);
 
   if (tile === null) {
     return null;
@@ -93,10 +115,14 @@ export function QuestionModal({
   const effectivePoints = tile.isDailyDouble ? tile.points * 2 : tile.points;
 
   const handleAwardClick = (team: Team) => {
+    if (celebrationTeamName !== null) {
+      return;
+    }
     playCorrect(soundMuted);
     setCelebrationTeamName(team.name);
     onAwardTeam(team.id, effectivePoints, tile.id);
-    window.setTimeout(() => {
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
       onClose();
     }, 950);
   };

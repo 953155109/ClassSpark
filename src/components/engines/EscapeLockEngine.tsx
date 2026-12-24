@@ -71,9 +71,9 @@ export function EscapeLockEngine({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-between gap-4 pb-24 pt-2">
+    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-between gap-3 pb-20 pt-1">
       {/* Vault Passcode Strip */}
-      <div className="rounded-3xl border border-slate-700 bg-slate-900/95 p-5 text-center shadow-xl">
+      <div className="rounded-3xl border border-slate-700 bg-slate-900/95 p-3.5 text-center shadow-xl sm:p-4">
         <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-amber-300">
           {allUnlocked ? <LockOpen className="h-4 w-4 text-emerald-400" /> : <Lock className="h-4 w-4" />}
           {allUnlocked ? t("VAULT UNLOCKED!", "密码箱已开启！") : t("4-Digit Classroom Vault", "4 位数字密码箱")}
@@ -82,7 +82,7 @@ export function EscapeLockEngine({
           {allUnlocked ? deck.victoryMessage : deck.storyIntro}
         </p>
 
-        <div className="mt-4 flex items-center justify-center gap-3 sm:gap-5">
+        <div className="mt-2.5 flex items-center justify-center gap-3 sm:gap-4">
           {deck.stages.map((stage, idx) => {
             const unlocked = unlockedStages[idx] === true;
             const isCurrent = !allUnlocked && activeIndex === idx;
@@ -96,7 +96,7 @@ export function EscapeLockEngine({
                   setShowHint(false);
                   setWrongOption(null);
                 }}
-                className={`flex h-20 w-16 flex-col items-center justify-center rounded-2xl border-2 transition sm:h-24 sm:w-20 ${
+                className={`flex h-16 w-14 flex-col items-center justify-center rounded-2xl border-2 transition sm:h-[4.5rem] sm:w-16 ${
                   unlocked
                     ? "border-emerald-400 bg-emerald-950/80 text-emerald-300 shadow-lg shadow-emerald-500/20"
                     : isCurrent
@@ -104,7 +104,7 @@ export function EscapeLockEngine({
                       : "border-slate-700 bg-slate-950 text-slate-500 hover:border-slate-500"
                 }`}
               >
-                <span className="font-mono text-3xl font-black sm:text-4xl">
+                <span className="font-mono text-2xl font-black sm:text-3xl">
                   {unlocked ? stage.digit : "?"}
                 </span>
                 <span className="mt-0.5 text-[10px] font-bold uppercase">
@@ -171,7 +171,7 @@ export function EscapeLockEngine({
           </button>
         </div>
       ) : activeStage !== undefined ? (
-        <div className="animate-card-reveal flex flex-1 flex-col justify-between rounded-3xl border-2 border-slate-700 bg-slate-900 p-6 shadow-2xl sm:p-8">
+        <div className="animate-card-reveal flex flex-1 flex-col justify-between rounded-3xl border-2 border-slate-700 bg-slate-900 p-4 shadow-2xl sm:p-5">
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="rounded-xl bg-indigo-600 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-white">
@@ -202,17 +202,17 @@ export function EscapeLockEngine({
               </div>
             </div>
 
-            <h2 className="mt-5 text-2xl font-extrabold leading-snug text-white sm:text-3xl">
+            <h2 className="mt-3 text-xl font-extrabold leading-snug text-white sm:text-2xl">
               {activeStage.question}
             </h2>
 
             {showHint && activeStage.hint ? (
-              <p className="mt-4 rounded-2xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-200">
+              <p className="mt-3 rounded-2xl border border-amber-400/40 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-amber-200">
                 💡 {activeStage.hint}
               </p>
             ) : null}
 
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
               {activeStage.options.map((option, idx) => {
                 const stageDone = unlockedStages[activeIndex] === true;
                 const isCorrectOpt = idx === activeStage.correctIndex;
@@ -223,7 +223,7 @@ export function EscapeLockEngine({
                     type="button"
                     disabled={stageDone}
                     onClick={() => handleChooseOption(idx)}
-                    className={`flex items-center justify-between gap-3 rounded-2xl border-2 px-5 py-4 text-left text-base font-bold transition sm:text-lg ${
+                    className={`flex items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3 text-left text-sm font-bold transition sm:text-base ${
                       stageDone && isCorrectOpt
                         ? "border-emerald-400 bg-emerald-950/80 text-emerald-100"
                         : isWrongOpt
@@ -244,7 +244,7 @@ export function EscapeLockEngine({
           </div>
 
           {unlockedStages[activeIndex] === true ? (
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/50 bg-emerald-950/60 px-5 py-3.5">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/50 bg-emerald-950/60 px-4 py-2.5">
               <div>
                 <p className="text-sm font-extrabold text-emerald-300">
                   🔓 {t(`Unlocked digit: ${activeStage.digit}`, `解锁数字：${activeStage.digit}`)}

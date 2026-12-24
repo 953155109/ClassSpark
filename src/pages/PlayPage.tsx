@@ -89,6 +89,7 @@ export function PlayPage() {
 
   const [selectedTile, setSelectedTile] = useState<ActiveTileSelection | null>(null);
   const [previewAnsweredIds, setPreviewAnsweredIds] = useState<string[]>([]);
+  const [hadProgressOnMount, setHadProgressOnMount] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [roomModalOpen, setRoomModalOpen] = useState(false);
   const [ephemeralRoom, setEphemeralRoom] = useState<EphemeralRoom | null>(() =>
@@ -104,6 +105,15 @@ export function PlayPage() {
     setSelectedTile(null);
     setPreviewAnsweredIds([]);
     setEphemeralRoom(deckId !== undefined ? loadEphemeralRoom(deckId) : null);
+    const initialSaved =
+      deckId !== undefined
+        ? useClassSparkStore.getState().decks.find((item) => item.id === deckId)
+        : undefined;
+    const hasExistingProgress =
+      initialSaved !== undefined &&
+      initialSaved.engineType === "jeopardy_battle" &&
+      initialSaved.categories.some((cat) => cat.tiles.some((tile) => tile.answered));
+    setHadProgressOnMount(hasExistingProgress);
   }, [deckId]);
 
   const deckKeyId = deck?.id ?? null;
@@ -213,6 +223,7 @@ export function PlayPage() {
   };
 
   const handleResetBoard = () => {
+    setHadProgressOnMount(false);
     if (isSavedDeck) {
       resetBoard(deck.id);
       return;
@@ -392,7 +403,7 @@ export function PlayPage() {
       </header>
 
       {/* Recovery Toast */}
-      {isJeopardy && isSavedDeck && recoveredFromStorage && answeredTiles > 0 ? (
+      {isJeopardy && isSavedDeck && recoveredFromStorage && hadProgressOnMount && answeredTiles > 0 ? (
         <div className="mx-4 mt-2 flex shrink-0 items-center justify-between gap-2 rounded-xl border border-indigo-400/40 bg-indigo-950/70 px-4 py-1.5 text-xs text-indigo-100 sm:mx-6">
           <span className="inline-flex items-center gap-2">
             <History className="h-3.5 w-3.5 text-indigo-300" />
