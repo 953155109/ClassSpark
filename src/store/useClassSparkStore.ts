@@ -14,6 +14,33 @@ import type { InteractiveDeck } from "../schemas/deckSchema";
 import { loadValidatedStorage, saveStorage } from "../utils/storage";
 
 export const STORAGE_KEY = "classspark_state_v2";
+export const BYOK_SESSION_KEY = "classspark_byok_session_key_v1";
+
+function readSessionApiKey(): string {
+  if (typeof window === "undefined") {
+    return "";
+  }
+  try {
+    return window.sessionStorage.getItem(BYOK_SESSION_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeSessionApiKey(apiKey: string): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  try {
+    if (apiKey.trim().length > 0) {
+      window.sessionStorage.setItem(BYOK_SESSION_KEY, apiKey.trim());
+    } else {
+      window.sessionStorage.removeItem(BYOK_SESSION_KEY);
+    }
+  } catch {
+    // Ignore storage write errors in restricted contexts.
+  }
+}
 
 const DEFAULT_TEAMS: readonly Team[] = [
   { id: "team-1", name: "Blue Rockets", color: "indigo", score: 0 },
@@ -42,6 +69,7 @@ const DEFAULT_BYOK: ByokConfig = {
   baseUrl: "https://api.openai.com/v1",
   apiKey: "",
   model: "gpt-4o-mini",
+  useCorsProxy: true,
 };
 
 function hasBoardProgress(decks: readonly InteractiveDeck[]): boolean {
@@ -61,10 +89,31 @@ interface InitialHydration {
 function hydrateInitialState(): InitialHydration {
   const loaded = loadValidatedStorage(STORAGE_KEY, PersistedAppStateSchema);
   if (loaded.status === "ok") {
+    const legacyLocalKey = loaded.data.byokConfig.apiKey.trim();
+    const sessionKey = readSessionApiKey();
+    const activeApiKey = sessionKey.length > 0 ? sessionKey : legacyLocalKey;
+    if (legacyLocalKey.length > 0) {
+      // One-time migration: move legacy plaintext key out of localStorage into sessionStorage.
+      writeSessionApiKey(activeApiKey);
+      saveStorage(STORAGE_KEY, {
+        ...loaded.data,
+        byokConfig: {
+          ...loaded.data.byokConfig,
+          apiKey: "",
+        },
+      });
+    }
     const recovered =
       loaded.data.activeSession !== null || hasBoardProgress(loaded.data.decks);
     return {
-      persisted: loaded.data,
+      persisted: {
+        ...loaded.data,
+        byokConfig: {
+          ...loaded.data.byokConfig,
+          apiKey: activeApiKey,
+          useCorsProxy: loaded.data.byokConfig.useCorsProxy ?? true,
+        },
+      },
       recoveredFromStorage: recovered,
       storageCorruptNotice: false,
     };
@@ -135,7 +184,11 @@ function toPersistedState(state: ClassSparkStore): PersistedAppState {
     teams: state.teams,
     roster: state.roster,
     soundMuted: state.soundMuted,
-    byokConfig: state.byokConfig,
+    // Never persist BYOK API keys in plaintext localStorage; keep only in sessionStorage.
+    byokConfig: {
+      ...state.byokConfig,
+      apiKey: "",
+    },
     activeSession: state.activeSession,
   };
 }
@@ -339,5 +392,6 @@ export const useClassSparkStore = create<ClassSparkStore>((set) => ({
 }));
 
 useClassSparkStore.subscribe((state) => {
+  writeSessionApiKey(state.byokConfig.apiKey);
   saveStorage(STORAGE_KEY, toPersistedState(state));
 });

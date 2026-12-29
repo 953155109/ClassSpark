@@ -1,4 +1,16 @@
 import { pick } from "../i18n/useT";
+import {
+  DOB_GLOBAL,
+  DOB_PATTERN,
+  EMAIL_GLOBAL,
+  EMAIL_PATTERN,
+  LONG_DIGIT_GLOBAL,
+  LONG_DIGIT_PATTERN,
+  PHONE_GLOBAL,
+  PHONE_PATTERN,
+  SSN_GLOBAL,
+  SSN_PATTERN,
+} from "../shared/aiShared";
 
 export type PiiViolationKind =
   | "email"
@@ -62,19 +74,8 @@ const ANIMAL_SET = new Set(ANONYMOUS_ANIMALS.map((item) => item.toLowerCase()));
 
 const GENERIC_LABEL_PATTERN = /^(?:seat|player|desk|group|team|student|spark)\s+[A-Za-z0-9]{1,3}$/i;
 
-const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
-const PHONE_PATTERN = /(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]\d{3}[\s.-]\d{4}/;
-const SSN_PATTERN = /\b\d{3}-\d{2}-\d{4}\b/;
-const DOB_PATTERN = /\b(0?[1-9]|1[0-2])[/.-](0?[1-9]|[12]\d|3[01])[/.-](19|20)\d{2}\b/;
-const LONG_DIGIT_PATTERN = /\d{6,}/;
 const PROBABLE_FULL_NAME_PATTERN =
   /^[A-Za-zÀ-ÿ'-]{2,}\s+(?:[A-Za-zÀ-ÿ]\.?\s+)?[A-Za-zÀ-ÿ'-]{2,}$/;
-
-const EMAIL_GLOBAL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const PHONE_GLOBAL = /(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]\d{3}[\s.-]\d{4}/g;
-const SSN_GLOBAL = /\b\d{3}-\d{2}-\d{4}\b/g;
-const DOB_GLOBAL = /\b(0?[1-9]|1[0-2])[/.-](0?[1-9]|[12]\d|3[01])[/.-](19|20)\d{2}\b/g;
-const LONG_DIGIT_GLOBAL = /\d{6,}/g;
 
 export function isApprovedAnonymousNickname(entry: string): boolean {
   const trimmed = entry.trim();

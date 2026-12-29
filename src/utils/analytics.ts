@@ -1,4 +1,3 @@
-import posthog from "posthog-js";
 import type { GeneratorMode } from "../schemas/appSchema";
 import type { DisplayMode } from "../schemas/authSchema";
 import type { EngineType, GradeLevel } from "../schemas/deckSchema";
@@ -38,15 +37,38 @@ export function normalizeSubject(raw?: string): SafeSubject {
   return ALLOWED_SUBJECTS[raw] ?? "General";
 }
 
-let initialized = false;
+interface LazyPostHogClient {
+  init: (
+    token: string,
+    config: {
+      api_host: string;
+      person_profiles: "identified_only";
+      mask_all_text: boolean;
+      mask_all_element_attributes: boolean;
+      autocapture: boolean;
+      disable_session_recording: boolean;
+      capture_pageview: "history_change";
+    },
+  ) => void;
+  capture: (eventName: string, properties: Readonly<Record<string, string>>) => void;
+}
+
+const MAX_PENDING_EVENTS = 30;
+let initStarted = false;
+let posthogClient: LazyPostHogClient | null = null;
+const pendingEvents: Array<{
+  name: string;
+  properties: Readonly<Record<string, string>>;
+}> = [];
 
 /**
- * Initializes PostHog ONLY when VITE_POSTHOG_KEY is explicitly configured.
+ * Lazily imports and initializes PostHog ONLY when VITE_POSTHOG_KEY is explicitly configured.
+ * Keeps `posthog-js` completely out of the initial entry bundle (`index-*.js`).
  * Strictly Zero-PII: no autocapture, no session recording, all text & attributes masked,
  * and person_profiles restricted to identified_only.
  */
 export function initAnalytics(): void {
-  if (initialized || typeof window === "undefined") {
+  if (initStarted || typeof window === "undefined") {
     return;
   }
   const key = import.meta.env.VITE_POSTHOG_KEY?.trim() ?? "";
@@ -56,33 +78,51 @@ export function initAnalytics(): void {
   const host =
     import.meta.env.VITE_POSTHOG_HOST?.trim() || "https://us.i.posthog.com";
 
-  try {
-    posthog.init(key, {
-      api_host: host,
-      person_profiles: "identified_only",
-      mask_all_text: true,
-      mask_all_element_attributes: true,
-      autocapture: false,
-      disable_session_recording: true,
-      capture_pageview: "history_change",
+  initStarted = true;
+  void import("posthog-js")
+    .then(({ default: posthog }) => {
+      posthog.init(key, {
+        api_host: host,
+        person_profiles: "identified_only",
+        mask_all_text: true,
+        mask_all_element_attributes: true,
+        autocapture: false,
+        disable_session_recording: true,
+        capture_pageview: "history_change",
+      });
+      posthogClient = posthog;
+      while (pendingEvents.length > 0) {
+        const next = pendingEvents.shift();
+        if (next !== undefined) {
+          try {
+            posthog.capture(next.name, next.properties);
+          } catch {
+            // Never interrupt classroom flows for analytics errors.
+          }
+        }
+      }
+    })
+    .catch(() => {
+      initStarted = false;
+      posthogClient = null;
+      pendingEvents.length = 0;
     });
-    initialized = true;
-  } catch {
-    initialized = false;
-  }
 }
 
 function captureSafe(
   eventName: string,
   properties: Readonly<Record<string, string>>,
 ): void {
-  if (!initialized) {
+  if (posthogClient !== null) {
+    try {
+      posthogClient.capture(eventName, properties);
+    } catch {
+      // Never interrupt classroom flows for analytics errors.
+    }
     return;
   }
-  try {
-    posthog.capture(eventName, properties);
-  } catch {
-    // Never interrupt classroom flows for analytics errors.
+  if (initStarted && pendingEvents.length < MAX_PENDING_EVENTS) {
+    pendingEvents.push({ name: eventName, properties });
   }
 }
 

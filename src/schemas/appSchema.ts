@@ -23,13 +23,14 @@ export const RosterStateSchema = z.object({
   noRepeat: z.boolean(),
 });
 
-export const GeneratorModeSchema = z.enum(["demo", "byok"]);
+export const GeneratorModeSchema = z.enum(["demo", "proxy", "byok"]);
 
 export const ByokConfigSchema = z.object({
   mode: GeneratorModeSchema,
   baseUrl: z.string(),
   apiKey: z.string(),
   model: z.string(),
+  useCorsProxy: z.boolean().default(true),
 });
 
 export const ActiveSessionSchema = z.object({

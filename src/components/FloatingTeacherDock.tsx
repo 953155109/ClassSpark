@@ -16,39 +16,24 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import {
+  TIMER_PRESETS,
+  formatClock,
+  useClassroomTimer,
+} from "../hooks/useClassroomTimer";
+import { useRosterEditor } from "../hooks/useRosterEditor";
 import { TEAM_COLORS, type Team, type TeamColor } from "../schemas/appSchema";
 import { useClassSparkStore } from "../store/useClassSparkStore";
 import { useT } from "../i18n/useT";
 import {
-  anonymizeRosterDraft,
-  generateAnonymousNicknames,
-  validateRosterLines,
-  type PiiViolation,
-} from "../utils/piiGuard";
-import {
   playClick,
   playSpinTick,
-  playTimerDone,
   playWinner,
 } from "../utils/soundEngine";
 import { TEAM_COLOR_STYLES } from "../utils/teamStyles";
 
 const DockTabSchema = z.enum(["none", "teams", "picker", "timer"]);
 type DockTab = z.infer<typeof DockTabSchema>;
-
-const TIMER_PRESETS = [
-  { label: "30s", seconds: 30 },
-  { label: "1m", seconds: 60 },
-  { label: "3m", seconds: 180 },
-  { label: "5m", seconds: 300 },
-] as const;
-
-function formatClock(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds));
-  const mins = Math.floor(safe / 60);
-  const secs = safe % 60;
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-}
 
 export function FloatingTeacherDock() {
   const { t, lang } = useT();
@@ -70,42 +55,41 @@ export function FloatingTeacherDock() {
 
   const [activeTab, setActiveTab] = useState<DockTab>("none");
 
-  // Random Picker state
+  // Random Picker & Roster Editor (shared hook)
   const [displayedName, setDisplayedName] = useState<string | null>(null);
   const [isSpinning, setIsSpinning] = useState(false);
   const [rosterOpen, setRosterOpen] = useState(false);
-  const [rosterDraft, setRosterDraft] = useState(roster.names.join("\n"));
-  const [piiViolations, setPiiViolations] = useState<PiiViolation[]>([]);
-  const [rosterSavedNotice, setRosterSavedNotice] = useState<string | null>(null);
   const spinIntervalRef = useRef<number | null>(null);
 
-  // Classroom Timer state (continues ticking even when collapsed)
-  const [timerPreset, setTimerPreset] = useState(60);
-  const [secondsLeft, setSecondsLeft] = useState(60);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerFinished, setTimerFinished] = useState(false);
+  const {
+    draft: rosterDraft,
+    setDraft: setRosterDraft,
+    violations: piiViolations,
+    savedNotice: rosterSavedNotice,
+    setSavedNotice: setRosterSavedNotice,
+    validateAndApply,
+    insertAnonymous,
+    autoAnonymize,
+  } = useRosterEditor({
+    initialText: roster.names.join("\n"),
+    soundMuted,
+  });
+
+  // Classroom Timer (shared hook; keeps ticking while collapsed)
+  const {
+    timerPreset,
+    secondsLeft,
+    timerRunning,
+    timerFinished,
+    progressPercent,
+    selectPreset,
+    toggleRunning,
+    resetTimer,
+  } = useClassroomTimer(soundMuted, 60);
 
   useEffect(() => {
     setRosterDraft(roster.names.join("\n"));
-  }, [roster.names]);
-
-  useEffect(() => {
-    if (!timerRunning) {
-      return;
-    }
-    const intervalId = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          setTimerFinished(true);
-          playTimerDone(soundMuted);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(intervalId);
-  }, [timerRunning, soundMuted]);
+  }, [roster.names, setRosterDraft]);
 
   useEffect(() => {
     return () => {
@@ -169,45 +153,25 @@ export function FloatingTeacherDock() {
   };
 
   const handleSaveRoster = () => {
-    setRosterSavedNotice(null);
-    const result = validateRosterLines(rosterDraft);
-    if (!result.ok) {
-      setPiiViolations(result.violations);
-      return;
-    }
-    setPiiViolations([]);
-    setRosterNames(result.names);
-    setRosterSavedNotice(
-      t(`Saved ${result.names.length} Zero-PII display ${result.names.length === 1 ? "name" : "names"} locally.`, `已在本地保存 ${result.names.length} 个零隐私显示名。`),
-    );
-    window.setTimeout(() => setRosterSavedNotice(null), 2500);
+    validateAndApply((names) => {
+      setRosterNames(names);
+      setRosterSavedNotice(
+        t(
+          `Saved ${names.length} Zero-PII display ${names.length === 1 ? "name" : "names"} locally.`,
+          `已在本地保存 ${names.length} 个零隐私显示名。`,
+        ),
+      );
+      window.setTimeout(() => setRosterSavedNotice(null), 2500);
+    });
   };
 
   const handleInsertAnonymousRoster = () => {
-    const aliases = generateAnonymousNicknames(8);
-    setRosterDraft(aliases.join("\n"));
-    setPiiViolations([]);
-    playClick(soundMuted);
+    insertAnonymous(8);
   };
 
   const handleAutoAnonymizeRoster = () => {
-    const cleaned = anonymizeRosterDraft(rosterDraft);
-    setRosterDraft(cleaned);
-    const recheck = validateRosterLines(cleaned);
-    setPiiViolations(recheck.ok ? [] : recheck.violations);
-    playClick(soundMuted);
+    autoAnonymize();
   };
-
-  const selectPreset = (seconds: number) => {
-    playClick(soundMuted);
-    setTimerRunning(false);
-    setTimerFinished(false);
-    setTimerPreset(seconds);
-    setSecondsLeft(seconds);
-  };
-
-  const progressPercent =
-    timerPreset > 0 ? Math.min(100, Math.max(0, (secondsLeft / timerPreset) * 100)) : 0;
 
   const cycleTeamColor = (team: Team) => {
     const currentIndex = TEAM_COLORS.indexOf(team.color);
@@ -520,14 +484,7 @@ export function FloatingTeacherDock() {
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      playClick(soundMuted);
-                      if (secondsLeft === 0) {
-                        setSecondsLeft(timerPreset);
-                      }
-                      setTimerFinished(false);
-                      setTimerRunning((prev) => !prev);
-                    }}
+                    onClick={toggleRunning}
                     className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-black text-white transition ${
                       timerRunning
                         ? "bg-amber-600 hover:bg-amber-500"
@@ -548,7 +505,7 @@ export function FloatingTeacherDock() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => selectPreset(timerPreset)}
+                    onClick={resetTimer}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-xs font-bold text-slate-200 hover:bg-slate-700"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />

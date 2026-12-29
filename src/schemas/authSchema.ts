@@ -11,6 +11,7 @@ export const TeacherAccountSchema = z.object({
   provider: AuthProviderSchema,
   scopes: z.array(z.string()),
   signedInAt: z.string().min(1),
+  isDemo: z.boolean().optional(),
 });
 
 export const TeacherAuthStateSchema = z.object({

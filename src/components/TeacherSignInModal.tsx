@@ -3,6 +3,10 @@ import { useEffect, useState } from "react";
 import { useT } from "../i18n/useT";
 import { DEMO_GOOGLE_ACCOUNTS } from "../schemas/authSchema";
 import { useTeacherAuthStore } from "../store/useTeacherAuthStore";
+import {
+  isLiveGoogleOAuthConfigured,
+  signInWithLiveGoogleOAuth,
+} from "../utils/googleAuth";
 
 export function GoogleLogoSvg({ className = "h-5 w-5" }: { className?: string }) {
   return (
@@ -45,6 +49,9 @@ export function TeacherSignInModal({
   const [showAccounts, setShowAccounts] = useState(false);
   const [emailInput, setEmailInput] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [oauthLoading, setOauthLoading] = useState(false);
+  const [oauthError, setOauthError] = useState<string | null>(null);
+  const liveOAuthReady = isLiveGoogleOAuthConfigured();
 
   useEffect(() => {
     if (!isOpen) {
@@ -65,12 +72,25 @@ export function TeacherSignInModal({
 
   const primaryGoogle = DEMO_GOOGLE_ACCOUNTS[0];
 
-  const handleGooglePick = (profile: { name: string; email: string }) => {
-    signInWithGoogle(profile);
+  const handleGooglePick = (profile: { name: string; email: string; isDemo?: boolean }) => {
+    signInWithGoogle({ ...profile, isDemo: profile.isDemo ?? true });
     setShowAccounts(false);
     setEmailError(null);
+    setOauthError(null);
     onSignedIn?.();
     onClose();
+  };
+
+  const handleLiveGoogleSignIn = async () => {
+    setOauthError(null);
+    setOauthLoading(true);
+    const result = await signInWithLiveGoogleOAuth();
+    setOauthLoading(false);
+    if (!result.ok) {
+      setOauthError(result.error);
+      return;
+    }
+    handleGooglePick({ ...result.profile, isDemo: false });
   };
 
   const handleEmailSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -115,10 +135,15 @@ export function TeacherSignInModal({
               )}
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              {t(
-                "Local Demo Preview: Try a simulated Google Workspace teacher persona (no live Google OAuth yet). Students never need accounts.",
-                "本地演示预览：可体验模拟的 Google 教育账号身份（暂未接入真实 Google OAuth），学生永远无需账号。",
-              )}
+              {liveOAuthReady
+                ? t(
+                    "Sign in with your Google Workspace teacher account (openid/email/profile only). Students never need accounts.",
+                    "使用教师 Google 教育账号安全登录（仅申请 openid/email/profile），学生永远无需账号。",
+                  )
+                : t(
+                    "Local Demo Preview: Try a simulated Google Workspace teacher persona (no live Google OAuth yet). Students never need accounts.",
+                    "本地演示预览：可体验模拟的 Google 教育账号身份（暂未接入真实 Google OAuth），学生永远无需账号。",
+                  )}
             </p>
           </div>
           <button
@@ -133,28 +158,55 @@ export function TeacherSignInModal({
 
         {/* #1 Primary Login Position: Google SSO */}
         <div className="mt-5 space-y-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              if (primaryGoogle !== undefined) {
-                handleGooglePick(primaryGoogle);
-              }
-            }}
-            className="flex w-full items-center justify-between gap-2 rounded-2xl border-2 border-slate-900 bg-white px-4 py-3.5 text-sm font-extrabold text-slate-900 shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-md"
-          >
-            <span className="flex min-w-0 items-center gap-2.5">
-              <GoogleLogoSvg className="h-5 w-5 shrink-0" />
-              <span className="truncate">
-                {t(
-                  "Preview Demo Workspace Persona",
-                  "预览示例 Google 教育账号",
-                )}
+          {liveOAuthReady ? (
+            <button
+              type="button"
+              disabled={oauthLoading}
+              onClick={() => void handleLiveGoogleSignIn()}
+              className="flex w-full items-center justify-between gap-2 rounded-2xl border-2 border-slate-900 bg-white px-4 py-3.5 text-sm font-extrabold text-slate-900 shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-md disabled:opacity-60"
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <GoogleLogoSvg className="h-5 w-5 shrink-0" />
+                <span className="truncate">
+                  {oauthLoading
+                    ? t("Connecting to Google...", "正在连接 Google...")
+                    : t("Continue with Google", "使用 Google 账号登录")}
+                </span>
               </span>
-            </span>
-            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-800">
-              Demo Preview
-            </span>
-          </button>
+              <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-emerald-800">
+                Live OAuth
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (primaryGoogle !== undefined) {
+                  handleGooglePick({ ...primaryGoogle, isDemo: true });
+                }
+              }}
+              className="flex w-full items-center justify-between gap-2 rounded-2xl border-2 border-slate-900 bg-white px-4 py-3.5 text-sm font-extrabold text-slate-900 shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-md"
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <GoogleLogoSvg className="h-5 w-5 shrink-0" />
+                <span className="truncate">
+                  {t(
+                    "Preview Demo Workspace Persona",
+                    "预览示例 Google 教育账号",
+                  )}
+                </span>
+              </span>
+              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-800">
+                Demo Preview
+              </span>
+            </button>
+          )}
+
+          {oauthError !== null ? (
+            <p role="alert" className="text-center text-xs font-semibold text-rose-600">
+              {oauthError}
+            </p>
+          ) : null}
 
           <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-emerald-700">
             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />

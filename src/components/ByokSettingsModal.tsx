@@ -1,7 +1,8 @@
-import { Eye, EyeOff, KeyRound, ShieldCheck, X } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Server, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ByokConfig } from "../schemas/appSchema";
 import { useT } from "../i18n/useT";
+import { probeAiProxy, type AiProxyCapabilities } from "../utils/aiGenerator";
 
 interface ByokSettingsModalProps {
   isOpen: boolean;
@@ -20,15 +21,28 @@ export function ByokSettingsModal({
   const [baseUrl, setBaseUrl] = useState(config.baseUrl);
   const [apiKey, setApiKey] = useState(config.apiKey);
   const [model, setModel] = useState(config.model);
+  const [useCorsProxy, setUseCorsProxy] = useState(config.useCorsProxy);
   const [showKey, setShowKey] = useState(false);
+  const [proxyCaps, setProxyCaps] = useState<AiProxyCapabilities | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setBaseUrl(config.baseUrl);
       setApiKey(config.apiKey);
       setModel(config.model);
+      setUseCorsProxy(config.useCorsProxy);
+      let cancelled = false;
+      void probeAiProxy().then((caps) => {
+        if (!cancelled) {
+          setProxyCaps(caps);
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
     }
-  }, [isOpen, config.baseUrl, config.apiKey, config.model]);
+    return undefined;
+  }, [isOpen, config.baseUrl, config.apiKey, config.model, config.useCorsProxy]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -53,6 +67,7 @@ export function ByokSettingsModal({
       baseUrl: baseUrl.trim() || "https://api.openai.com/v1",
       apiKey: apiKey.trim(),
       model: model.trim() || "gpt-4o-mini",
+      useCorsProxy,
       mode: apiKey.trim().length > 0 ? "byok" : config.mode,
     });
     onClose();
@@ -149,12 +164,57 @@ export function ByokSettingsModal({
             />
           </div>
 
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+            <input
+              type="checkbox"
+              checked={useCorsProxy}
+              onChange={(e) => setUseCorsProxy(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600"
+            />
+            <span>
+              <strong className="text-slate-900">
+                {t(
+                  "Route via CORS-safe Server Proxy (/api/generate)",
+                  "经由防 CORS 服务端代理（/api/generate）",
+                )}
+              </strong>
+              <span className="mt-0.5 block text-[11px] text-slate-500">
+                {t(
+                  "Relays your single request without logging or storing the key, preventing browser CORS blocks. Falls back to direct fetch in local dev.",
+                  "单次转发不记录不存储密钥，避免浏览器 CORS 拦截；本地纯前端调试时自动回退直连。",
+                )}
+              </span>
+            </span>
+          </label>
+
+          {proxyCaps?.managedProxyAvailable ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs text-indigo-900">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <Server className="h-4 w-4 text-indigo-600" />
+                {t(
+                  "Managed Server AI Proxy is active!",
+                  "检测到服务端托管 AI 代理已就绪！",
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  onSave({ mode: "proxy", useCorsProxy });
+                  onClose();
+                }}
+                className="rounded-lg bg-indigo-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-indigo-500"
+              >
+                {t("Use Managed Server AI", "使用服务端托管 AI")}
+              </button>
+            </div>
+          ) : null}
+
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">
             <div className="mb-1 flex items-center gap-1.5 font-semibold">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              {t("Local Browser Storage Only", "仅保存在本地浏览器")}
+              {t("Tab-Scoped Session Storage Only", "仅保存在当前标签页会话中")}
             </div>
-            {lang === "zh" ? (<>你的 API Key 只保存在本浏览器的 <code className="rounded bg-white px-1 py-0.5">localStorage</code> 中，并直接发送到你配置的 Base URL。返回内容会用 <code className="rounded bg-white px-1 py-0.5">InteractiveDeckSchema.safeParse()</code> 严格校验。</>) : (<>Your API key stays inside this browser’s <code className="rounded bg-white px-1 py-0.5">localStorage</code> and is sent directly to your configured Base URL. Responses are strictly verified with <code className="rounded bg-white px-1 py-0.5">InteractiveDeckSchema.safeParse()</code>.</>)}
+            {lang === "zh" ? (<>你的 API Key 仅保存在当前标签页的 <code className="rounded bg-white px-1 py-0.5">sessionStorage</code> 中（关闭标签页即自动清除，不会明文写入 <code className="rounded bg-white px-1 py-0.5">localStorage</code>）。返回内容会用 <code className="rounded bg-white px-1 py-0.5">InteractiveDeckSchema.safeParse()</code> 严格校验。</>) : (<>Your API key stays inside this tab’s <code className="rounded bg-white px-1 py-0.5">sessionStorage</code> (auto-cleared when the tab closes — never persisted in <code className="rounded bg-white px-1 py-0.5">localStorage</code>). Responses are strictly verified with <code className="rounded bg-white px-1 py-0.5">InteractiveDeckSchema.safeParse()</code>.</>)}
           </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-2">

@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { getAll93Templates } from "../data/templateCatalog93";
+import { loadAll93Templates } from "../data/templateCatalogLoader";
 import { getLang, pick } from "../i18n/useT";
 import type { ByokConfig } from "../schemas/appSchema";
+import { buildEngineSystemPrompt } from "../shared/aiShared";
 import { detectPromptPii } from "./piiGuard";
 import {
   InteractiveDeckSchema,
@@ -206,9 +207,11 @@ function generateId(prefix: string): string {
   return `${prefix}-${Date.now()}-${randomPart}`;
 }
 
-function pickBestDemoTemplate(input: GeneratorInput): InteractiveDeck | null {
+function pickBestDemoTemplate(
+  input: GeneratorInput,
+  allTemplates: readonly InteractiveDeck[],
+): InteractiveDeck | null {
   const engine = input.engineType ?? "jeopardy_battle";
-  const allTemplates = getAll93Templates();
   const byEngine = allTemplates.filter((deck) => deck.engineType === engine);
   const pool = byEngine.length > 0 ? byEngine : allTemplates;
   const combined = `${input.topicOrPassage} ${input.standardCode}`.toLowerCase();
@@ -248,7 +251,8 @@ export async function generateDemoDeck(
     await wait(450);
   }
 
-  const template = pickBestDemoTemplate(input);
+  const allTemplates = await loadAll93Templates();
+  const template = pickBestDemoTemplate(input, allTemplates);
   if (template === null) {
     return {
       ok: false,
@@ -316,7 +320,7 @@ export async function generateDemoDeck(
   };
 }
 
-function stripCodeFences(rawText: string): string {
+export function stripCodeFences(rawText: string): string {
   const trimmed = rawText.trim();
   if (trimmed.startsWith("```")) {
     return trimmed
@@ -331,60 +335,7 @@ function normalizeBaseUrl(rawUrl: string): string {
   return rawUrl.trim().replace(/\/+$/, "");
 }
 
-function buildSystemPrompt(engineType: EngineType): string {
-  const langRule =
-    getLang() === "zh"
-      ? "Language: Write title, labels, clues, answers, options, and hints in clear Simplified Chinese suitable for the target grade (keep CCSS/NGSS codes as-is)."
-      : "Language: Write everything in idiomatic US English.";
-  const safety = "Never include student names or personal data. Return ONLY a valid JSON object (no markdown fences, no commentary).";
-
-  switch (engineType) {
-    case "jeopardy_battle":
-      return [
-        "You are a US Grade 3-8 curriculum designer creating a 4x4 Jeopardy Battle whiteboard game.",
-        'JSON shape: { "title": "...", "standardCode": "...", "subject": "...", "objectives": ["..."], "categories": [ /* EXACTLY 4 categories */ { "name": "max 32 chars", "tiles": [ /* EXACTLY 4 tiles, points 100,200,300,400 */ { "points": 100, "question": "...", "answer": "...", "hint": "...", "isDailyDouble": false } ] } ] }',
-        langRule,
-        safety,
-      ].join("\n");
-    case "touch_sort":
-      return [
-        "You are a US Grade 3-8 curriculum designer creating an interactive Touch Sort or Timeline deck.",
-        'JSON shape: { "title": "...", "standardCode": "...", "subject": "...", "objectives": ["..."], "sortMode": "buckets" | "timeline", "prompt": "...", "buckets": [ /* 2-4 buckets */ { "id": "b1", "label": "...", "accent": "indigo"|"emerald"|"amber"|"rose" } ], "items": [ /* 6-8 items */ { "text": "...", "correctBucketId": "b1", "orderIndex": 0, "yearLabel": "optional", "explanation": "optional" } ] }',
-        langRule,
-        safety,
-      ].join("\n");
-    case "escape_lock":
-      return [
-        "You are a US Grade 3-8 curriculum designer creating a 4-stage Escape Lock classroom game.",
-        'JSON shape: { "title": "...", "standardCode": "...", "subject": "...", "objectives": ["..."], "storyIntro": "...", "victoryMessage": "...", "stages": [ /* EXACTLY 4 stages */ { "digit": "0-9", "clueTitle": "...", "question": "...", "options": ["A","B","C","D"], "correctIndex": 0, "hint": "...", "explanation": "..." } ] }',
-        langRule,
-        safety,
-      ].join("\n");
-    case "four_corners":
-      return [
-        "You are a US Grade 3-8 curriculum designer creating a Four Corners Debate discussion deck.",
-        'JSON shape: { "title": "...", "standardCode": "...", "subject": "...", "objectives": ["..."], "rounds": [ /* 2-3 rounds */ { "prompt": "...", "context": "...", "corners": [ /* EXACTLY 4 corners */ { "label": "Corner A", "stance": "...", "accent": "emerald"|"indigo"|"amber"|"rose" } ], "sentenceStems": ["I chose this corner because...", "..."] } ] }',
-        langRule,
-        safety,
-      ].join("\n");
-    case "vocab_match":
-      return [
-        "You are a US Grade 3-8 curriculum designer creating a Vocab & Memory Match card deck.",
-        'JSON shape: { "title": "...", "standardCode": "...", "subject": "...", "subtitle": "...", "objectives": ["..."], "pairs": [ /* 6-8 pairs */ { "term": "...", "match": "...", "categoryTag": "optional" } ] }',
-        langRule,
-        safety,
-      ].join("\n");
-    case "step_explorer":
-      return [
-        "You are a US Grade 3-8 curriculum designer creating a Step Explorer interactive lesson walkthrough with a flowchart and quick check.",
-        'JSON shape: { "title": "...", "standardCode": "...", "subject": "...", "objectives": ["..."], "overview": "...", "steps": [ /* 4 steps */ { "heading": "...", "detail": "...", "formulaOrExample": "...", "keyTakeaway": "..." } ], "quickCheck": { "question": "...", "options": ["A","B","C","D"], "correctIndex": 0, "explanation": "..." } }',
-        langRule,
-        safety,
-      ].join("\n");
-  }
-}
-
-function hydrateAiPayload(
+export function hydrateAiPayload(
   engineType: EngineType,
   parsedContent: unknown,
   input: GeneratorInput,
@@ -594,6 +545,237 @@ function hydrateAiPayload(
   };
 }
 
+export interface AiProxyCapabilities {
+  managedProxyAvailable: boolean;
+  corsRelayAvailable: boolean;
+  defaultModel: string;
+}
+
+const ProxyCapabilitiesSchema = z.object({
+  ok: z.literal(true),
+  managedProxyAvailable: z.boolean(),
+  corsRelayAvailable: z.boolean(),
+  defaultModel: z.string().default("gpt-4o-mini"),
+});
+
+const ProxySuccessSchema = z.object({
+  ok: z.literal(true),
+  content: z.string(),
+});
+
+const ProxyErrorSchema = z.object({
+  ok: z.literal(false),
+  error: z.string(),
+  details: z.string().optional(),
+});
+
+export async function probeAiProxy(): Promise<AiProxyCapabilities> {
+  try {
+    const res = await fetch("/api/generate", { method: "GET" });
+    if (!res.ok) {
+      return {
+        managedProxyAvailable: false,
+        corsRelayAvailable: false,
+        defaultModel: "gpt-4o-mini",
+      };
+    }
+    const contentType = res.headers.get("content-type") ?? "";
+    if (!contentType.includes("application/json")) {
+      return {
+        managedProxyAvailable: false,
+        corsRelayAvailable: false,
+        defaultModel: "gpt-4o-mini",
+      };
+    }
+    const data: unknown = await res.json();
+    const parsed = ProxyCapabilitiesSchema.safeParse(data);
+    if (!parsed.success) {
+      return {
+        managedProxyAvailable: false,
+        corsRelayAvailable: false,
+        defaultModel: "gpt-4o-mini",
+      };
+    }
+    return {
+      managedProxyAvailable: parsed.data.managedProxyAvailable,
+      corsRelayAvailable: parsed.data.corsRelayAvailable,
+      defaultModel: parsed.data.defaultModel,
+    };
+  } catch {
+    return {
+      managedProxyAvailable: false,
+      corsRelayAvailable: false,
+      defaultModel: "gpt-4o-mini",
+    };
+  }
+}
+
+function finalizeContentString(
+  engineType: EngineType,
+  rawContent: string,
+  input: GeneratorInput,
+): GenerationResult {
+  let parsedContent: unknown;
+  try {
+    parsedContent = JSON.parse(stripCodeFences(rawContent));
+  } catch {
+    return {
+      ok: false,
+      error: pick("Model output was not valid JSON.", "模型输出不是有效的 JSON。"),
+      details: pick(
+        "Retry generation or switch to a model that supports Structured JSON outputs.",
+        "请重试生成，或换用支持结构化 JSON 输出的模型。",
+      ),
+    };
+  }
+
+  const hydrated = hydrateAiPayload(engineType, parsedContent, input);
+  if (!hydrated.ok) {
+    return { ok: false, error: hydrated.error, details: hydrated.details };
+  }
+
+  const finalCheck = InteractiveDeckSchema.safeParse(hydrated.candidate);
+  if (!finalCheck.success) {
+    return {
+      ok: false,
+      error: pick("Final deck validation failed.", "最终课件校验失败。"),
+      details: finalCheck.error.issues
+        .slice(0, 5)
+        .map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`)
+        .join(" • "),
+    };
+  }
+
+  return {
+    ok: true,
+    deck: finalCheck.data,
+    matchedSubject: finalCheck.data.subject ?? "Custom Lesson",
+  };
+}
+
+async function callServerProxy(
+  input: GeneratorInput,
+  byokPayload: { baseUrl: string; apiKey: string; model: string } | undefined,
+): Promise<
+  | { status: "ok"; content: string }
+  | { status: "unavailable" }
+  | { status: "error"; error: string; details?: string }
+> {
+  let response: Response;
+  try {
+    response = await fetch("/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        engineType: input.engineType ?? "jeopardy_battle",
+        gradeLevel: input.gradeLevel,
+        topicOrPassage: input.topicOrPassage.trim().slice(0, 6000),
+        standardCode: input.standardCode.trim().slice(0, 40),
+        lang: getLang(),
+        byok: byokPayload,
+      }),
+    });
+  } catch {
+    return { status: "unavailable" };
+  }
+
+  const contentType = response.headers.get("content-type") ?? "";
+  if (response.status === 404 || !contentType.includes("application/json")) {
+    return { status: "unavailable" };
+  }
+
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    return { status: "unavailable" };
+  }
+
+  if (!response.ok) {
+    const parsedErr = ProxyErrorSchema.safeParse(body);
+    if (parsedErr.success) {
+      return {
+        status: "error",
+        error: parsedErr.data.error,
+        details: parsedErr.data.details,
+      };
+    }
+    return {
+      status: "error",
+      error: pick(
+        `Server proxy failed with HTTP ${response.status}.`,
+        `服务端代理请求失败（HTTP ${response.status}）。`,
+      ),
+    };
+  }
+
+  const parsedOk = ProxySuccessSchema.safeParse(body);
+  if (!parsedOk.success) {
+    return {
+      status: "error",
+      error: pick(
+        "Unexpected server proxy response format.",
+        "服务端代理响应格式不符合预期。",
+      ),
+    };
+  }
+
+  return { status: "ok", content: parsedOk.data.content };
+}
+
+export async function generateProxyDeck(
+  input: GeneratorInput,
+  onProgress: GenerationProgressCallback,
+): Promise<GenerationResult> {
+  const engineType = input.engineType ?? "jeopardy_battle";
+  if (input.topicOrPassage.trim().length < 3) {
+    return {
+      ok: false,
+      error: pick("Please enter a topic or lesson passage first.", "请先输入主题或课文。"),
+      details: pick(
+        "Provide at least 3 characters so the model knows what lesson content to turn into a game.",
+        "请至少输入 3 个字符，让模型知道要把什么课程内容做成游戏。",
+      ),
+    };
+  }
+
+  const piiIssues = detectPromptPii(input.topicOrPassage);
+  if (piiIssues.length > 0) {
+    return {
+      ok: false,
+      error: pick(
+        "Blocked before sending to AI: lesson text contains student PII.",
+        "已拦截 AI 请求：课文内容包含疑似学生隐私信息。",
+      ),
+      details: piiIssues.join(" "),
+    };
+  }
+
+  onProgress(0, pick("Preparing lesson prompt (Zero-Student-PII)...", "正在准备零隐私课程提示词..."));
+  onProgress(1, pick("Generating via managed server AI proxy...", "正在通过服务端安全代理生成..."));
+
+  const proxyRes = await callServerProxy(input, undefined);
+  if (proxyRes.status === "unavailable") {
+    return {
+      ok: false,
+      error: pick(
+        "Managed server AI proxy (/api/generate) is unavailable in this environment.",
+        "当前环境未启用服务端 AI 代理（/api/generate）。",
+      ),
+      details: pick(
+        "Deploy on Vercel with OPENAI_API_KEY configured, or switch to Demo / BYOK mode.",
+        "请在 Vercel 配置 OPENAI_API_KEY 后部署，或切换至 Demo / BYOK 模式。",
+      ),
+    };
+  }
+  if (proxyRes.status === "error") {
+    return { ok: false, error: proxyRes.error, details: proxyRes.details };
+  }
+
+  onProgress(3, pick("Validating deck with Zod schema...", "正在用 Zod Schema 校验课件..."));
+  return finalizeContentString(engineType, proxyRes.content, input);
+}
+
 export async function generateByokDeck(
   input: GeneratorInput,
   config: ByokConfig,
@@ -649,6 +831,19 @@ export async function generateByokDeck(
 
   onProgress(0, pick("Preparing lesson prompt (Zero-Student-PII)...", "正在准备零隐私课程提示词..."));
 
+  // Prefer CORS-safe server relay when enabled; fall back softly to direct fetch in local plain Vite dev.
+  if (config.useCorsProxy) {
+    onProgress(1, pick(`Relaying ${model} via CORS-safe proxy...`, `正在经由防 CORS 代理调用 ${model}...`));
+    const relay = await callServerProxy(input, { baseUrl, apiKey, model });
+    if (relay.status === "ok") {
+      onProgress(3, pick("Validating deck with Zod schema...", "正在用 Zod Schema 校验课件..."));
+      return finalizeContentString(engineType, relay.content, input);
+    }
+    if (relay.status === "error") {
+      return { ok: false, error: relay.error, details: relay.details };
+    }
+  }
+
   const userPrompt = [
     `Target Grade Level: ${input.gradeLevel}`,
     input.standardCode.trim()
@@ -673,7 +868,7 @@ export async function generateByokDeck(
         temperature: 0.5,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: buildSystemPrompt(engineType) },
+          { role: "system", content: buildEngineSystemPrompt(engineType, getLang()) },
           { role: "user", content: userPrompt },
         ],
       }),
@@ -730,42 +925,6 @@ export async function generateByokDeck(
     };
   }
 
-  let parsedContent: unknown;
-  try {
-    parsedContent = JSON.parse(stripCodeFences(firstChoice.message.content));
-  } catch {
-    return {
-      ok: false,
-      error: pick("Model output was not valid JSON.", "模型输出不是有效的 JSON。"),
-      details: pick(
-        "Retry generation or switch to a model that supports Structured JSON outputs.",
-        "请重试生成，或换用支持结构化 JSON 输出的模型。",
-      ),
-    };
-  }
-
   onProgress(3, pick("Validating deck with Zod schema...", "正在用 Zod Schema 校验课件..."));
-
-  const hydrated = hydrateAiPayload(engineType, parsedContent, input);
-  if (!hydrated.ok) {
-    return { ok: false, error: hydrated.error, details: hydrated.details };
-  }
-
-  const finalCheck = InteractiveDeckSchema.safeParse(hydrated.candidate);
-  if (!finalCheck.success) {
-    return {
-      ok: false,
-      error: pick("Final deck validation failed.", "最终课件校验失败。"),
-      details: finalCheck.error.issues
-        .slice(0, 5)
-        .map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`)
-        .join(" • "),
-    };
-  }
-
-  return {
-    ok: true,
-    deck: finalCheck.data,
-    matchedSubject: finalCheck.data.subject ?? "Custom Lesson",
-  };
+  return finalizeContentString(engineType, firstChoice.message.content, input);
 }

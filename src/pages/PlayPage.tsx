@@ -2,7 +2,6 @@ import {
   AlertCircle,
   ArrowLeft,
   BookmarkPlus,
-  Check,
   History,
   Laptop,
   Maximize2,
@@ -10,24 +9,24 @@ import {
   Monitor,
   Radio,
   RotateCcw,
-  Star,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { EphemeralRoomModal } from "../components/EphemeralRoomModal";
 import { FloatingTeacherDock } from "../components/FloatingTeacherDock";
 import { LanguageSwitch } from "../components/LanguageSwitch";
-import { QuestionModal } from "../components/QuestionModal";
 import { EscapeLockEngine } from "../components/engines/EscapeLockEngine";
 import { FourCornersEngine } from "../components/engines/FourCornersEngine";
+import { JeopardyBattleEngine } from "../components/engines/JeopardyBattleEngine";
 import { StepExplorerEngine } from "../components/engines/StepExplorerEngine";
 import { TouchSortEngine } from "../components/engines/TouchSortEngine";
 import { VocabMatchEngine } from "../components/engines/VocabMatchEngine";
-import { getTemplateById } from "../data/templateCatalog93";
+import { loadTemplateById } from "../data/templateCatalogLoader";
 import { useT } from "../i18n/useT";
 import {
   InteractiveDeckSchema,
   getEngineLabel,
+  type InteractiveDeck,
   type JeopardyTile,
 } from "../schemas/deckSchema";
 import { DisplayModeSchema } from "../schemas/authSchema";
@@ -42,18 +41,6 @@ import { useClassSparkStore } from "../store/useClassSparkStore";
 import { useTeacherAuthStore } from "../store/useTeacherAuthStore";
 import { trackWhiteboardLaunched } from "../utils/analytics";
 import { playClick } from "../utils/soundEngine";
-
-const CATEGORY_COLORS = [
-  "from-indigo-600 to-indigo-700 border-indigo-400/50",
-  "from-emerald-600 to-emerald-700 border-emerald-400/50",
-  "from-amber-500 to-amber-600 border-amber-300/60",
-  "from-rose-600 to-rose-700 border-rose-400/50",
-] as const;
-
-interface ActiveTileSelection {
-  categoryName: string;
-  tile: JeopardyTile;
-}
 
 export function PlayPage() {
   const { deckId } = useParams<{ deckId: string }>();
@@ -87,7 +74,6 @@ export function PlayPage() {
   const setActiveSession = useClassSparkStore((state) => state.setActiveSession);
   const dismissRecoveryBanner = useClassSparkStore((state) => state.dismissRecoveryBanner);
 
-  const [selectedTile, setSelectedTile] = useState<ActiveTileSelection | null>(null);
   const [previewAnsweredIds, setPreviewAnsweredIds] = useState<string[]>([]);
   const [hadProgressOnMount, setHadProgressOnMount] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -96,13 +82,46 @@ export function PlayPage() {
     deckId !== undefined ? loadEphemeralRoom(deckId) : null,
   );
 
+  const [lazyTemplate, setLazyTemplate] = useState<InteractiveDeck | null>(null);
+  const [loadingTemplateId, setLoadingTemplateId] = useState<string | null>(null);
+
   const savedDeck = decks.find((item) => item.id === deckId) ?? null;
-  const deck =
-    savedDeck ?? (deckId !== undefined ? getTemplateById(deckId) ?? null : null);
-  const isSavedDeck = savedDeck !== null;
 
   useEffect(() => {
-    setSelectedTile(null);
+    if (savedDeck !== null || deckId === undefined) {
+      setLazyTemplate(null);
+      setLoadingTemplateId(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingTemplateId(deckId);
+    void loadTemplateById(deckId)
+      .then((found) => {
+        if (!cancelled) {
+          setLazyTemplate(found ?? null);
+          setLoadingTemplateId(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLazyTemplate(null);
+          setLoadingTemplateId(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [deckId, savedDeck]);
+
+  const deck =
+    savedDeck ?? (lazyTemplate !== null && lazyTemplate.id === deckId ? lazyTemplate : null);
+  const isSavedDeck = savedDeck !== null;
+  const isLoadingTemplate =
+    savedDeck === null &&
+    deckId !== undefined &&
+    loadingTemplateId === deckId;
+
+  useEffect(() => {
     setPreviewAnsweredIds([]);
     setEphemeralRoom(deckId !== undefined ? loadEphemeralRoom(deckId) : null);
     const initialSaved =
@@ -129,7 +148,18 @@ export function PlayPage() {
   }, [deckKeyId, deckEngineType]);
 
   const handleCreateRoom = useCallback(() => {
-    if (deck === null) {
+    if (isLoadingTemplate) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-6 text-center text-white">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-500/30 border-t-indigo-400" />
+        <p className="mt-4 text-sm font-bold text-slate-300">
+          {t("Loading interactive board...", "正在加载互动棋盘...")}
+        </p>
+      </div>
+    );
+  }
+
+  if (deck === null) {
       return;
     }
     const created = createEphemeralRoom(deck.id);
@@ -176,6 +206,17 @@ export function PlayPage() {
       // Ignore fullscreen denial in restricted environments.
     }
   };
+
+  if (isLoadingTemplate) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-6 text-center text-white">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-500/30 border-t-indigo-400" />
+        <p className="mt-4 text-sm font-bold text-slate-300">
+          {t("Loading interactive board...", "正在加载互动棋盘...")}
+        </p>
+      </div>
+    );
+  }
 
   if (deck === null) {
     return (
@@ -268,7 +309,6 @@ export function PlayPage() {
         0,
       )
     : 0;
-  const allComplete = isJeopardy && answeredTiles === totalTiles && totalTiles > 0;
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-slate-950 text-white">
@@ -431,110 +471,20 @@ export function PlayPage() {
         }`}
       >
         {deck.engineType === "jeopardy_battle" ? (
-          <div
-            className={`mx-auto flex min-h-0 w-full flex-1 flex-col ${
-              isCompact ? "pb-16" : "max-w-[1600px] pb-20 sm:pb-24"
-            }`}
-          >
-            {allComplete ? (
-              <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-950/70 px-5 py-2.5 text-sm font-bold text-emerald-100">
-                <span>
-                  🎉{" "}
-                  {t(
-                    "Board complete! Check the Team Scoreboard below or start a fresh rematch.",
-                    "棋盘已全部完成！查看下方小组计分板，或重新开始一局。",
-                  )}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playClick(soundMuted);
-                    handleResetBoard();
-                  }}
-                  className="rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400"
-                >
-                  {t("Play Again", "再玩一次")}
-                </button>
-              </div>
-            ) : null}
-
-            <div
-              className={`grid min-h-0 flex-1 grid-cols-4 grid-rows-[auto_repeat(4,minmax(0,1fr))] ${
-                isCompact ? "gap-2" : "gap-2.5 sm:gap-3.5"
-              }`}
-            >
-              {deck.categories.map((category, idx) => (
-                <div
-                  key={category.id}
-                  className={`flex items-center justify-center rounded-2xl border bg-gradient-to-b text-center shadow-lg ${
-                    isCompact ? "px-2 py-2" : "px-2 py-3 sm:px-4 sm:py-4"
-                  } ${CATEGORY_COLORS[idx] ?? CATEGORY_COLORS[0]}`}
-                >
-                  <span
-                    className={`line-clamp-2 font-black uppercase tracking-wide text-white ${
-                      isCompact
-                        ? "text-xs sm:text-sm lg:text-base"
-                        : "text-xs sm:text-base lg:text-xl"
-                    }`}
-                  >
-                    {category.name}
-                  </span>
-                </div>
-              ))}
-
-              {[0, 1, 2, 3].map((rowIndex) =>
-                deck.categories.map((category) => {
-                  const tile = category.tiles[rowIndex];
-                  if (tile === undefined) {
-                    return null;
-                  }
-                  const answered = isTileAnswered(tile);
-                  return (
-                    <button
-                      key={tile.id}
-                      type="button"
-                      onClick={() =>
-                        setSelectedTile({
-                          categoryName: category.name,
-                          tile: { ...tile, answered },
-                        })
-                      }
-                      aria-label={`${category.name} for ${tile.points} points${
-                        answered ? " (already answered)" : ""
-                      }`}
-                      className={`group relative flex min-h-0 flex-col items-center justify-center rounded-2xl border-2 transition-all duration-150 ${
-                        answered
-                          ? "border-slate-800 bg-slate-900/50 text-slate-600 hover:border-slate-600 hover:text-slate-400"
-                          : "border-indigo-500/40 bg-gradient-to-b from-slate-900 to-indigo-950/90 text-amber-300 shadow-lg hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-amber-400/15"
-                      }`}
-                    >
-                      {answered ? (
-                        <div className="flex flex-col items-center gap-1">
-                          <Check className="h-7 w-7 text-slate-600 sm:h-9 sm:w-9" />
-                          <span className="text-xs font-bold line-through sm:text-sm">
-                            ${tile.points}
-                          </span>
-                        </div>
-                      ) : (
-                        <span
-                          className={`font-black tracking-tight tabular-nums ${
-                            isCompact
-                              ? "text-2xl sm:text-4xl lg:text-[2.75rem]"
-                              : "text-3xl sm:text-5xl lg:text-6xl"
-                          }`}
-                        >
-                          ${tile.points}
-                        </span>
-                      )}
-                      {!answered && tile.isDailyDouble ? (
-                        <Star className="sr-only" aria-hidden="true" />
-                      ) : null}
-                    </button>
-                  );
-                }),
-              )}
-            </div>
-          </div>
+          <JeopardyBattleEngine
+            key={deck.id}
+            deck={deck}
+            teams={teams}
+            soundMuted={soundMuted}
+            isCompact={isCompact}
+            isTileAnswered={isTileAnswered}
+            onAwardTeam={(teamId, points, tileId) => {
+              adjustTeamScore(teamId, points);
+              handleMarkTileAnswered(tileId);
+            }}
+            onMarkNoPoints={handleMarkTileAnswered}
+            onResetBoard={handleResetBoard}
+          />
         ) : deck.engineType === "touch_sort" ? (
           <TouchSortEngine
             key={deck.id}
@@ -571,31 +521,6 @@ export function PlayPage() {
           />
         )}
       </main>
-
-      {/* Jeopardy Question Modal */}
-      {isJeopardy ? (
-        <QuestionModal
-          categoryName={selectedTile?.categoryName ?? ""}
-          tile={
-            selectedTile !== null
-              ? {
-                  ...selectedTile.tile,
-                  answered: isTileAnswered(selectedTile.tile),
-                }
-              : null
-          }
-          teams={teams}
-          soundMuted={soundMuted}
-          onAwardTeam={(teamId, points, tileId) => {
-            adjustTeamScore(teamId, points);
-            handleMarkTileAnswered(tileId);
-          }}
-          onMarkNoPoints={(tileId) => {
-            handleMarkTileAnswered(tileId);
-          }}
-          onClose={() => setSelectedTile(null)}
-        />
-      ) : null}
 
       {/* Persistent Collapsible Floating Teacher Dock across ALL 6 engines */}
       <FloatingTeacherDock />

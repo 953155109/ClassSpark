@@ -1,6 +1,9 @@
 import {
   Bell,
+  Check,
   Clock,
+  Copy,
+  ExternalLink,
   Flame,
   Radio,
   ShieldAlert,
@@ -23,6 +26,11 @@ import {
   validateRosterLines,
   type PiiViolation,
 } from "../utils/piiGuard";
+import {
+  applyRoomMessage,
+  createRoomTransport,
+  type RoomRealtimeTransport,
+} from "../utils/realtimeRoomTransport";
 import { playClick, playCorrect } from "../utils/soundEngine";
 import { TEAM_COLOR_STYLES } from "../utils/teamStyles";
 
@@ -62,11 +70,69 @@ export function EphemeralRoomModal({
   const [piiViolations, setPiiViolations] = useState<PiiViolation[]>([]);
   const [remainingMs, setRemainingMs] = useState(0);
   const [destroyedNotice, setDestroyedNotice] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [transportMode, setTransportMode] = useState<"websocket" | "broadcast_channel">(
+    "broadcast_channel",
+  );
   const onDestroyRef = useRef(onDestroyRoom);
+  const onUpdateRef = useRef(onUpdateRoom);
+  const roomRef = useRef(room);
+  const transportRef = useRef<RoomRealtimeTransport | null>(null);
+  const soundMutedRef = useRef(soundMuted);
   const langRef = useRef(t);
 
   onDestroyRef.current = onDestroyRoom;
+  onUpdateRef.current = onUpdateRoom;
+  roomRef.current = room;
+  soundMutedRef.current = soundMuted;
   langRef.current = t;
+
+  const activeRoomCode = room?.roomCode ?? null;
+
+  useEffect(() => {
+    if (activeRoomCode === null) {
+      return;
+    }
+    const transport = createRoomTransport(activeRoomCode);
+    transportRef.current = transport;
+    setTransportMode(transport.mode);
+
+    const unsubscribe = transport.onMessage((msg) => {
+      const current = roomRef.current;
+      if (current === null) {
+        return;
+      }
+      if (msg.type === "request_sync") {
+        transport.send({
+          type: "state_sync",
+          roomCode: current.roomCode,
+          room: current,
+          sentAt: new Date().toISOString(),
+        });
+        return;
+      }
+      if (msg.type === "join" || msg.type === "buzz") {
+        const next = applyRoomMessage(current, msg);
+        if (next !== null && next !== current) {
+          roomRef.current = next;
+          onUpdateRef.current(next);
+          playCorrect(soundMutedRef.current);
+          transport.send({
+            type: "state_sync",
+            roomCode: next.roomCode,
+            room: next,
+            sentAt: new Date().toISOString(),
+          });
+        }
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      transport.close();
+      transportRef.current = null;
+    };
+  }, [activeRoomCode]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -93,6 +159,14 @@ export function EphemeralRoomModal({
       const left = expiresAtMs - Date.now();
       if (left <= 0) {
         setRemainingMs(0);
+        const expiring = roomRef.current;
+        if (expiring !== null) {
+          transportRef.current?.send({
+            type: "room_destroyed",
+            roomCode: expiring.roomCode,
+            sentAt: new Date().toISOString(),
+          });
+        }
         onDestroyRef.current();
         setDestroyedNotice(
           langRef.current(
@@ -133,9 +207,17 @@ export function EphemeralRoomModal({
       joinedAt: new Date().toISOString(),
       buzzedAt: null,
     };
-    onUpdateRoom({
+    const nextRoom: EphemeralRoom = {
       ...room,
       participants: [...room.participants, nextParticipant],
+    };
+    roomRef.current = nextRoom;
+    onUpdateRoom(nextRoom);
+    transportRef.current?.send({
+      type: "state_sync",
+      roomCode: nextRoom.roomCode,
+      room: nextRoom,
+      sentAt: new Date().toISOString(),
     });
   };
 
@@ -197,11 +279,19 @@ export function EphemeralRoomModal({
     }
     playCorrect(soundMuted);
     const stamp = new Date().toISOString();
-    onUpdateRoom({
+    const nextRoom: EphemeralRoom = {
       ...room,
       participants: room.participants.map((p) =>
         p.id === participantId ? { ...p, buzzedAt: stamp } : p,
       ),
+    };
+    roomRef.current = nextRoom;
+    onUpdateRoom(nextRoom);
+    transportRef.current?.send({
+      type: "state_sync",
+      roomCode: nextRoom.roomCode,
+      room: nextRoom,
+      sentAt: stamp,
     });
   };
 
@@ -210,14 +300,33 @@ export function EphemeralRoomModal({
       return;
     }
     playClick(soundMuted);
-    onUpdateRoom({
+    const nextRoom: EphemeralRoom = {
       ...room,
       participants: room.participants.map((p) => ({ ...p, buzzedAt: null })),
+    };
+    onUpdateRoom(nextRoom);
+    transportRef.current?.send({
+      type: "clear_buzzers",
+      roomCode: room.roomCode,
+      sentAt: new Date().toISOString(),
+    });
+    transportRef.current?.send({
+      type: "state_sync",
+      roomCode: room.roomCode,
+      room: nextRoom,
+      sentAt: new Date().toISOString(),
     });
   };
 
   const handleDestroyNow = () => {
     playClick(soundMuted);
+    if (room !== null) {
+      transportRef.current?.send({
+        type: "room_destroyed",
+        roomCode: room.roomCode,
+        sentAt: new Date().toISOString(),
+      });
+    }
     onDestroyRoom();
     setNicknameInput("");
     setPiiViolations([]);
@@ -227,6 +336,25 @@ export function EphemeralRoomModal({
         "会话已彻底清空——零学生记录留存。",
       ),
     );
+  };
+
+  const joinUrl =
+    room !== null && typeof window !== "undefined"
+      ? `${window.location.origin}/join/${room.roomCode}`
+      : "";
+
+  const handleCopyJoinLink = async () => {
+    if (!joinUrl) {
+      return;
+    }
+    playClick(soundMuted);
+    try {
+      await navigator.clipboard.writeText(joinUrl);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      // Ignore clipboard failures in restricted contexts.
+    }
   };
 
   const buzzQueue =
@@ -344,21 +472,62 @@ export function EphemeralRoomModal({
                   <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 shadow-lg">
                     <Radio className="h-8 w-8" />
                   </span>
-                  <span className="mt-3 rounded-full bg-amber-400/15 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-300 ring-1 ring-amber-400/30">
-                    {t("Coming in v1.1 · Multi-Device QR", "v1.1 即将上线 · 多设备扫码")}
+                  <span
+                    className={`mt-3 rounded-full px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider ring-1 ${
+                      transportMode === "websocket"
+                        ? "bg-emerald-500/20 text-emerald-300 ring-emerald-400/40"
+                        : "bg-indigo-500/20 text-indigo-200 ring-indigo-400/40"
+                    }`}
+                  >
+                    {transportMode === "websocket"
+                      ? t("Live WebSocket Sync", "实时 WebSocket 同步")
+                      : t("Cross-Tab Live Sync (BroadcastChannel)", "跨标签实时同步（BroadcastChannel）")}
                   </span>
                   <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-400">
-                    {t("Simulator Session Code", "模拟会话代码")}
+                    {t("Session Room Code", "会话房间代码")}
                   </p>
                   <p className="mt-1 font-mono text-3xl font-black tracking-wider text-amber-300">
                     {room.roomCode}
                   </p>
+                  <div className="mt-4 flex w-full flex-col gap-2">
+                    <a
+                      href={`/join/${room.roomCode}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 transition hover:bg-emerald-400"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      {t("Open Student Join Tab", "打开学生加入页")}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyJoinLink()}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-800"
+                    >
+                      {linkCopied ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          {t("Join Link Copied!", "已复制加入链接")}
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          {t("Copy Join Link", "复制加入链接")}
+                        </>
+                      )}
+                    </button>
+                  </div>
                   <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5 text-left text-xs leading-relaxed text-slate-300">
                     <p className="font-bold text-white">
-                      {t(
-                        "Full multi-device QR join is coming in v1.1 — test the Zero-PII buzz-in queue right here.",
-                        "完整的多设备扫码加入将在 v1.1 上线——现在即可在右侧直接体验零隐私抢答队列。",
-                      )}
+                      {transportMode === "websocket"
+                        ? t(
+                            "Cross-device WebSocket relay is live — students can buzz in on any device.",
+                            "跨设备 WebSocket 同步已启用，学生可在任意设备抢答。",
+                          )
+                        : t(
+                            "Open the Student Join Tab to test live multi-window buzz-ins with zero setup (set VITE_REALTIME_WS_URL for cross-device sync).",
+                            "点击上方打开学生加入页，即可体验实时跨窗口抢答（配置 VITE_REALTIME_WS_URL 即可跨设备）。",
+                          )}
                     </p>
                     <p className="mt-1.5 text-[11px] text-slate-400">
                       {t(

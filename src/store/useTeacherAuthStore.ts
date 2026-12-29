@@ -29,7 +29,11 @@ const initial = hydrate();
 export interface TeacherAuthStore {
   teacher: TeacherAccount | null;
   displayMode: DisplayMode;
-  signInWithGoogle: (profile: { name: string; email: string }) => void;
+  signInWithGoogle: (profile: {
+    name: string;
+    email: string;
+    isDemo?: boolean;
+  }) => void;
   signInWithEmail: (email: string, name?: string) => boolean;
   signOut: () => void;
   setDisplayMode: (mode: DisplayMode) => void;
@@ -49,6 +53,7 @@ export const useTeacherAuthStore = create<TeacherAuthStore>((set) => ({
         provider: "google_sso",
         scopes: ["openid", "email", "profile"],
         signedInAt: new Date().toISOString(),
+        isDemo: profile.isDemo ?? true,
       },
     }),
 
