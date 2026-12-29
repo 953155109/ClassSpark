@@ -3,7 +3,7 @@ import {
   buildEngineSystemPrompt,
   detectHardPiiKinds,
   type HardPiiKind,
-} from "../src/shared/aiShared";
+} from "../src/shared/aiShared.js";
 
 export const ProxyEngineTypeSchema = z.enum([
   "jeopardy_battle",
